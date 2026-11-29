@@ -50,6 +50,25 @@ function marcarPartidaCobrada(matchId) {
 }
 
 // ==========================================
+// UTILIDADES DE ÁNGULO Y SUAVIZADO
+// ==========================================
+function normalizeAngleDiff(target, current) {
+  let diff = (target - current) % (Math.PI * 2);
+  if (diff > Math.PI) diff -= Math.PI * 2;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return diff;
+}
+
+function stepAngleTowards(current, target, maxStep, smoothFactor) {
+  const diff = normalizeAngleDiff(target, current);
+  const desiredDelta = diff * Math.min(1, Math.max(0, smoothFactor));
+  if (Math.abs(desiredDelta) <= maxStep) {
+    return current + desiredDelta;
+  }
+  return current + Math.sign(desiredDelta) * maxStep;
+}
+
+// ==========================================
 // 1. CONFIGURACIÓN DEL MUNDO Y COMIDA EN EL MAPA
 // ==========================================
 let WORLD_SIZE = 2500;
@@ -125,6 +144,7 @@ let selectedSkin = localStorage.getItem('selected_skin') || 've';
 let selectedColor = localStorage.getItem('worm_color') || '#22c55e';
 let playerName = localStorage.getItem('player_name') || 'Jugador';
 let gameActive = false;
+let loopStarted = false;
 // Fases: 'PREPARATION' (10s) -> 'COMBAT' (60s) -> 'EXTRACTION_FREE' (raya verde, cronómetro hacia arriba)
 let currentPhase = 'PREPARATION';
 let timeLeft = PREPARATION_TIME;
@@ -252,28 +272,6 @@ function appendLootOrbsWithLimit(newOrbs) {
   }
 }
 
-function buildSampledBody(bodySegments, maxSamples = 30) {
-  if (!Array.isArray(bodySegments) || bodySegments.length === 0) return [];
-  if (bodySegments.length <= maxSamples) {
-    return bodySegments.map(seg => ({
-      x: Number(seg.x.toFixed(1)),
-      y: Number(seg.y.toFixed(1))
-    }));
-  }
-
-  const sampled = [];
-  const step = (bodySegments.length - 1) / (maxSamples - 1);
-  for (let i = 0; i < maxSamples; i++) {
-    const idx = Math.min(bodySegments.length - 1, Math.round(i * step));
-    const seg = bodySegments[idx];
-    sampled.push({
-      x: Number(seg.x.toFixed(1)),
-      y: Number(seg.y.toFixed(1))
-    });
-  }
-  return sampled;
-}
-
 function emitirEventoSala(eventName, payload) {
   if (!socket || !socket.connected) return;
   socket.emit(eventName, {
@@ -304,31 +302,43 @@ if (typeof io !== 'undefined') {
   });
 
   socket.on('player_move', (payload) => {
-    if (payload && payload.id !== myPlayerId) {
-      if (!remotePlayers[payload.id]) {
-        remotePlayers[payload.id] = {
-          ...payload,
-          targetX: payload.x,
-          targetY: payload.y,
-          targetAngle: payload.angle,
-          renderAngle: payload.angle,
-          currentSpeed: payload.speed || 1.9,
-          length: payload.length || 14,
-          targetBody: payload.body
-        };
-      } else {
-        const p = remotePlayers[payload.id];
-        p.targetX = payload.x;
-        p.targetY = payload.y;
-        p.targetAngle = payload.angle;
-        p.currentSpeed = payload.speed || 1.9;
-        p.length = payload.length || p.length || 14;
-        p.ves = payload.ves;
-        p.skinId = payload.skinId;
-        p.color = payload.color;
-        p.targetBody = payload.body;
+    if (!payload || payload.id === myPlayerId) return;
+
+    const existing = remotePlayers[payload.id];
+    if (!existing) {
+      const startX = payload.x ?? 0;
+      const startY = payload.y ?? 0;
+      const startAngle = payload.angle ?? 0;
+      const startLen = payload.length || 14;
+      const initialBody = [];
+      for (let i = 0; i < startLen; i++) {
+        initialBody.push({ x: startX, y: startY });
       }
-      remotePlayers[payload.id].lastUpdate = Date.now();
+
+      remotePlayers[payload.id] = {
+        ...payload,
+        x: startX,
+        y: startY,
+        targetX: startX,
+        targetY: startY,
+        targetAngle: startAngle,
+        renderAngle: startAngle,
+        currentSpeed: payload.speed || 1.9,
+        length: startLen,
+        body: initialBody,
+        lastUpdate: Date.now()
+      };
+    } else {
+      existing.name = payload.name || existing.name;
+      existing.targetX = payload.x;
+      existing.targetY = payload.y;
+      existing.targetAngle = payload.angle;
+      existing.currentSpeed = payload.speed || 1.9;
+      existing.length = payload.length || existing.length || 14;
+      existing.ves = payload.ves ?? existing.ves;
+      existing.skinId = payload.skinId ?? existing.skinId;
+      existing.color = payload.color ?? existing.color;
+      existing.lastUpdate = Date.now();
     }
   });
 
@@ -463,47 +473,50 @@ function dropLootOnDeath(x, y, totalVes, bodySegments = []) {
   }
 
   appendLootOrbsWithLimit(batchOrbs);
-
   emitirEventoSala('spawn_loot_batch', { orbs: batchOrbs });
 }
 
 let lastSendTime = 0;
+let lastSentAngle = null;
 
 function updateLocalPlayer(dtFactor = 1) {
   if (isSpectator || !player.alive) return;
 
+  const safeDt = Math.min(1.6, Math.max(0.25, dtFactor));
   const entrySafe = Math.max(1, selectedEntryFee || 100);
+
   const targetRadius = 7 + Math.min(12, Math.sqrt(Math.max(0, player.ves)) * 0.16);
-  player.radius += (targetRadius - player.radius) * Math.min(1, 0.16 * dtFactor);
+  player.radius += (targetRadius - player.radius) * Math.min(1, 0.16 * safeDt);
 
   const targetLength = Math.max(10, Math.floor(10 + player.ves / (entrySafe / 14)));
-  player.visualLength += (targetLength - player.visualLength) * Math.min(1, 0.14 * dtFactor);
+  player.visualLength += (targetLength - player.visualLength) * Math.min(1, 0.14 * safeDt);
   player.length = Math.round(player.visualLength);
 
   let currentSpeed = player.speed;
-
   if (isBoosting && player.ves > (entrySafe * 0.1)) {
     currentSpeed = 3.1;
-    player.ves = Math.max(0, player.ves - (entrySafe * 0.0005) * dtFactor);
+    player.ves = Math.max(0, player.ves - (entrySafe * 0.0005) * safeDt);
   }
 
-  let targetAngle = player.angle;
+  let aimAngle = player.angle;
   if (typeof joystickVector !== 'undefined' && (joystickVector.x !== 0 || joystickVector.y !== 0)) {
-    targetAngle = Math.atan2(joystickVector.y, joystickVector.x);
+    aimAngle = Math.atan2(joystickVector.y, joystickVector.x);
   } else {
     const centerX = canvas.width / 2;
     const centerY = canvas.height / 2;
-    targetAngle = Math.atan2(mouse.y - centerY, mouse.x - centerX);
+    const dxAim = mouse.x - centerX;
+    const dyAim = mouse.y - centerY;
+    if (dxAim * dxAim + dyAim * dyAim > 9) {
+      aimAngle = Math.atan2(dyAim, dxAim);
+    }
   }
 
-  let diff = targetAngle - player.angle;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  const turnSmooth = Math.min(1, 0.18 * dtFactor);
-  player.angle += diff * turnSmooth;
+  // Limita el cambio angular máximo por frame para que giros bruscos sean fluidos y sin latigazos
+  const maxTurnStep = 0.24 * safeDt;
+  player.angle = stepAngleTowards(player.angle, aimAngle, maxTurnStep, 0.26 * safeDt);
 
-  player.x += Math.cos(player.angle) * currentSpeed * dtFactor;
-  player.y += Math.sin(player.angle) * currentSpeed * dtFactor;
+  player.x += Math.cos(player.angle) * currentSpeed * safeDt;
+  player.y += Math.sin(player.angle) * currentSpeed * safeDt;
 
   const mapSizeSafe = typeof WORLD_SIZE === 'number' && WORLD_SIZE > 0 ? WORLD_SIZE : 2500;
   if (currentPhase === 'PREPARATION') {
@@ -528,38 +541,38 @@ function updateLocalPlayer(dtFactor = 1) {
   }
 
   const localSpacing = Math.max(2.2, player.radius * 0.42);
+  const followLerp = Math.min(1, 0.72 * safeDt);
   for (let i = 1; i < player.body.length; i++) {
     const prev = player.body[i - 1];
     const curr = player.body[i];
     const dx = prev.x - curr.x;
     const dy = prev.y - curr.y;
-    const dist = Math.hypot(dx, dy);
+    const distSq = dx * dx + dy * dy;
+    const spacingSq = localSpacing * localSpacing;
 
-    if (dist > localSpacing) {
+    if (distSq > spacingSq) {
+      const dist = Math.sqrt(distSq);
       const targetX = prev.x - (dx / dist) * localSpacing;
       const targetY = prev.y - (dy / dist) * localSpacing;
-      const followLerp = Math.min(1, 0.65 * dtFactor);
       curr.x += (targetX - curr.x) * followLerp;
       curr.y += (targetY - curr.y) * followLerp;
     }
   }
 
   if (mapaComidaActiva && arenaFoodOrbs.length > 0) {
+    const eatRange = player.radius + FOOD_RADIUS + 4;
+    const eatRangeSq = eatRange * eatRange;
     for (let i = arenaFoodOrbs.length - 1; i >= 0; i--) {
       const food = arenaFoodOrbs[i];
       const dx = player.x - food.x;
       const dy = player.y - food.y;
-
-      if (Math.abs(dx) < 30 && Math.abs(dy) < 30) {
-        if (Math.hypot(dx, dy) < player.radius + food.radius + 4) {
-          player.ves += food.ves;
-
-          food.x = Math.random() * (mapSizeSafe - 200) + 100;
-          food.y = Math.random() * (mapSizeSafe - 200) + 100;
-          food.ves = valorComidaConfig;
-          food.radius = FOOD_RADIUS;
-          food.color = getRandomFoodColor();
-        }
+      if (dx * dx + dy * dy < eatRangeSq) {
+        player.ves += food.ves;
+        food.x = Math.random() * (mapSizeSafe - 200) + 100;
+        food.y = Math.random() * (mapSizeSafe - 200) + 100;
+        food.ves = valorComidaConfig;
+        food.radius = FOOD_RADIUS;
+        food.color = getRandomFoodColor();
       }
     }
   }
@@ -567,25 +580,31 @@ function updateLocalPlayer(dtFactor = 1) {
   for (let i = sharedLootOrbs.length - 1; i >= 0; i--) {
     const orb = sharedLootOrbs[i];
     const orbRadius = orb.radius || 7;
+    const lootRange = player.radius + orbRadius + 8;
     const dx = player.x - orb.x;
     const dy = player.y - orb.y;
-    if (Math.abs(dx) < 35 && Math.abs(dy) < 35) {
-      if (Math.hypot(dx, dy) < player.radius + orbRadius + 8) {
-        player.ves += orb.ves;
-        const collectedId = orb.id;
-        sharedLootOrbs.splice(i, 1);
+    if (dx * dx + dy * dy < lootRange * lootRange) {
+      player.ves += orb.ves;
+      const collectedId = orb.id;
+      sharedLootOrbs.splice(i, 1);
 
-        if (collectedId) {
-          emitirEventoSala('collect_loot', { lootId: collectedId });
-        }
+      if (collectedId) {
+        emitirEventoSala('collect_loot', { lootId: collectedId });
       }
     }
   }
 
   if (gameActive) {
-    const now = Date.now();
-    if (now - lastSendTime > 65) {
+    const now = performance.now();
+    const elapsed = now - lastSendTime;
+    const angleDelta = lastSentAngle === null
+      ? Math.PI
+      : Math.abs(normalizeAngleDiff(player.angle, lastSentAngle));
+
+    // Envía cada ~65ms si giró/se movió, o cada ~140ms como latido base
+    if (elapsed >= 65 && (angleDelta > 0.035 || elapsed >= 140)) {
       lastSendTime = now;
+      lastSentAngle = player.angle;
       emitirEventoSala('player_move', {
         id: player.id,
         name: player.name,
@@ -605,83 +624,108 @@ function updateLocalPlayer(dtFactor = 1) {
 // ==========================================
 // 4. RENDERIZADO Y LÍNEA CONTINUA (FLUIDO / TIPO SEDA)
 // ==========================================
+function updateRemoteWormSmooth(p, dtFactor) {
+  const spd = p.currentSpeed || 1.9;
+  const desiredLen = Math.max(10, Math.min(60, Math.round(p.length || 14)));
+
+  if (p.x === undefined || p.y === undefined) {
+    p.x = p.targetX ?? 0;
+    p.y = p.targetY ?? 0;
+    p.renderAngle = p.targetAngle ?? 0;
+  }
+
+  if (p.renderAngle === undefined) {
+    p.renderAngle = p.targetAngle ?? 0;
+  }
+
+  // Si hay un desvío grande (reaparición o salto), reubica sin jalar diagonalmente
+  let dx = 0;
+  let dy = 0;
+  let dist = 0;
+  if (p.targetX !== undefined && p.targetY !== undefined) {
+    dx = p.targetX - p.x;
+    dy = p.targetY - p.y;
+    dist = Math.hypot(dx, dy);
+
+    if (dist > 260) {
+      p.x = p.targetX;
+      p.y = p.targetY;
+      p.renderAngle = p.targetAngle ?? p.renderAngle;
+      dx = 0;
+      dy = 0;
+      dist = 0;
+    }
+  }
+
+  // Mezcla el ángulo renderizado con el vector hacia targetX/targetY para evitar "jalones" en giros bruscos
+  let desiredAngle = p.targetAngle ?? p.renderAngle;
+  if (dist > 12) {
+    const posAngle = Math.atan2(dy, dx);
+    const blend = Math.min(0.65, dist / 90);
+    const angleDiff = normalizeAngleDiff(posAngle, desiredAngle);
+    desiredAngle = desiredAngle + angleDiff * blend;
+  }
+
+  const maxRemoteTurn = 0.25 * dtFactor;
+  p.renderAngle = stepAngleTowards(p.renderAngle, desiredAngle, maxRemoteTurn, 0.28 * dtFactor);
+
+  // Avanza a lo largo de su ángulo suavizado
+  p.x += Math.cos(p.renderAngle) * spd * dtFactor;
+  p.y += Math.sin(p.renderAngle) * spd * dtFactor;
+
+  // Corrección posicional suave solo cuando el desvío supera una pequeña tolerancia
+  if (dist > 18) {
+    const corr = Math.min(0.22, (dist - 18) * 0.004) * dtFactor;
+    p.x += dx * Math.min(1, corr);
+    p.y += dy * Math.min(1, corr);
+  }
+
+  const wormRadius = Math.max(4, 6.5 * Math.min(1.25, 1 + Math.sqrt(p.ves || 0) * 0.025));
+
+  if (!p.body || p.body.length === 0) {
+    p.body = [];
+    for (let i = 0; i < desiredLen; i++) {
+      p.body.push({ x: p.x, y: p.y });
+    }
+  } else {
+    p.body[0].x = p.x;
+    p.body[0].y = p.y;
+
+    while (p.body.length < desiredLen) {
+      const tail = p.body[p.body.length - 1];
+      p.body.push({ x: tail.x, y: tail.y });
+    }
+    while (p.body.length > desiredLen && p.body.length > 2) {
+      p.body.pop();
+    }
+
+    const segmentSpacing = Math.max(2.2, wormRadius * 0.42);
+    const followLerp = Math.min(1, 0.72 * dtFactor);
+    for (let i = 1; i < p.body.length; i++) {
+      const prev = p.body[i - 1];
+      const curr = p.body[i];
+      const sdx = prev.x - curr.x;
+      const sdy = prev.y - curr.y;
+      const sdistSq = sdx * sdx + sdy * sdy;
+      const spacingSq = segmentSpacing * segmentSpacing;
+
+      if (sdistSq > spacingSq) {
+        const sdist = Math.sqrt(sdistSq);
+        const targetX = prev.x - (sdx / sdist) * segmentSpacing;
+        const targetY = prev.y - (sdy / sdist) * segmentSpacing;
+        curr.x += (targetX - curr.x) * followLerp;
+        curr.y += (targetY - curr.y) * followLerp;
+      }
+    }
+  }
+}
+
 function drawPlayer(p, camera, isLocal, dtFactor = 1) {
+  const safeDt = Math.min(1.6, Math.max(0.25, dtFactor));
   const wormRadius = Math.max(4, 6.5 * Math.min(1.25, 1 + Math.sqrt(p.ves || 0) * 0.025));
 
   if (!isLocal) {
-    const spd = p.currentSpeed || 1.9;
-    const desiredLen = Math.max(10, Math.min(60, Math.round(p.length || (p.targetBody && p.targetBody.length) || 14)));
-
-    if (p.x === undefined || p.y === undefined) {
-      p.x = p.targetX ?? 0;
-      p.y = p.targetY ?? 0;
-      p.renderAngle = p.targetAngle ?? 0;
-    }
-
-    if (p.renderAngle === undefined) {
-      p.renderAngle = p.targetAngle ?? 0;
-    }
-
-    if (p.targetAngle !== undefined) {
-      let aDiff = p.targetAngle - p.renderAngle;
-      while (aDiff < -Math.PI) aDiff += Math.PI * 2;
-      while (aDiff > Math.PI) aDiff -= Math.PI * 2;
-      p.renderAngle += aDiff * Math.min(1, 0.2 * dtFactor);
-    }
-
-    p.x += Math.cos(p.renderAngle) * spd * dtFactor;
-    p.y += Math.sin(p.renderAngle) * spd * dtFactor;
-
-    if (p.targetX !== undefined && p.targetY !== undefined) {
-      const dx = p.targetX - p.x;
-      const dy = p.targetY - p.y;
-      const dist = Math.hypot(dx, dy);
-
-      let correctionFactor = 0.08 * dtFactor;
-      if (dist > 220) {
-        correctionFactor = 0.42 * dtFactor;
-      } else if (dist > 80) {
-        correctionFactor = 0.16 * dtFactor;
-      }
-
-      p.x += dx * Math.min(1, correctionFactor);
-      p.y += dy * Math.min(1, correctionFactor);
-    }
-
-    if (!p.body || p.body.length === 0) {
-      p.body = [];
-      for (let i = 0; i < desiredLen; i++) {
-        p.body.push({ x: p.x, y: p.y });
-      }
-    } else {
-      p.body[0].x = p.x;
-      p.body[0].y = p.y;
-
-      while (p.body.length < desiredLen) {
-        const tail = p.body[p.body.length - 1];
-        p.body.push({ x: tail.x, y: tail.y });
-      }
-      while (p.body.length > desiredLen && p.body.length > 2) {
-        p.body.pop();
-      }
-
-      const segmentSpacing = Math.max(2.2, wormRadius * 0.42);
-      for (let i = 1; i < p.body.length; i++) {
-        const prev = p.body[i - 1];
-        const curr = p.body[i];
-        const dx = prev.x - curr.x;
-        const dy = prev.y - curr.y;
-        const dist = Math.hypot(dx, dy);
-
-        if (dist > segmentSpacing) {
-          const targetX = prev.x - (dx / dist) * segmentSpacing;
-          const targetY = prev.y - (dy / dist) * segmentSpacing;
-          const followLerp = Math.min(1, 0.6 * dtFactor);
-          curr.x += (targetX - curr.x) * followLerp;
-          curr.y += (targetY - curr.y) * followLerp;
-        }
-      }
-    }
+    updateRemoteWormSmooth(p, safeDt);
   }
 
   if (!p.body || p.body.length < 2) return;
@@ -704,23 +748,17 @@ function drawPlayer(p, camera, isLocal, dtFactor = 1) {
   }
 
   ctx.beginPath();
-  let firstValid = false;
   for (let i = 0; i < p.body.length; i++) {
     const seg = p.body[i];
     const screenX = seg.x - camera.x;
     const screenY = seg.y - camera.y;
-
     if (i === 0) {
       ctx.moveTo(screenX, screenY);
-      firstValid = true;
     } else {
       ctx.lineTo(screenX, screenY);
     }
   }
-
-  if (firstValid) {
-    ctx.stroke();
-  }
+  ctx.stroke();
   ctx.restore();
 
   const headX = p.x - camera.x;
@@ -742,9 +780,10 @@ function drawLeaderboard() {
   if (!isSpectator && player.alive) {
     allPlayers.push({ name: player.name, ves: player.ves, isLocal: true });
   }
-  Object.values(remotePlayers).forEach(rp => {
+  for (const id in remotePlayers) {
+    const rp = remotePlayers[id];
     allPlayers.push({ name: rp.name || 'Jugador', ves: rp.ves || 0, isLocal: false });
-  });
+  }
 
   allPlayers.sort((a, b) => b.ves - a.ves);
 
@@ -785,13 +824,16 @@ function drawLeaderboard() {
   }
 }
 
+let lastCleanupTime = 0;
 function cleanupInactiveRemotePlayers() {
   const now = Date.now();
-  Object.keys(remotePlayers).forEach(id => {
+  if (now - lastCleanupTime < 2000) return;
+  lastCleanupTime = now;
+  for (const id in remotePlayers) {
     if (now - remotePlayers[id].lastUpdate > 12000) {
       delete remotePlayers[id];
     }
-  });
+  }
 }
 
 function checkRealPlayerCollisions() {
@@ -800,24 +842,25 @@ function checkRealPlayerCollisions() {
   if (currentPhase !== 'COMBAT' && currentPhase !== 'EXTRACTION_FREE') return;
 
   const hitThreshold = player.radius + 7;
+  const hitThresholdSq = hitThreshold * hitThreshold;
 
-  Object.values(remotePlayers).forEach(friend => {
-    if (!friend.body || friend.body.length === 0) return;
+  for (const id in remotePlayers) {
+    const friend = remotePlayers[id];
+    if (!friend || !friend.body || friend.body.length === 0) continue;
 
     for (let i = 0; i < friend.body.length; i += 2) {
       const seg = friend.body[i];
-      if (Math.abs(player.x - seg.x) < 40 && Math.abs(player.y - seg.y) < 40) {
-        if (Math.hypot(player.x - seg.x, player.y - seg.y) < hitThreshold) {
-          player.alive = false;
-          dropLootOnDeath(player.x, player.y, player.ves, player.body);
-
-          emitirEventoSala('player_died', { id: player.id });
-          endGame(false, `Chocaste contra el cuerpo de ${friend.name}. ¡Has quedado eliminado!`);
-          return;
-        }
+      const dx = player.x - seg.x;
+      const dy = player.y - seg.y;
+      if (dx * dx + dy * dy < hitThresholdSq) {
+        player.alive = false;
+        dropLootOnDeath(player.x, player.y, player.ves, player.body);
+        emitirEventoSala('player_died', { id: player.id });
+        endGame(false, `Chocaste contra el cuerpo de ${friend.name}. ¡Has quedado eliminado!`);
+        return;
       }
     }
-  });
+  }
 }
 
 function checkWallCollisions() {
@@ -840,7 +883,6 @@ function checkWallCollisions() {
 
     player.alive = false;
     dropLootOnDeath(player.x, player.y, player.ves, player.body);
-
     emitirEventoSala('player_died', { id: player.id });
     endGame(false, '¡Chocaste contra la línea roja del límite del mapa! Has quedado eliminado.');
   }
@@ -853,7 +895,8 @@ function updateHUD(observedPlayer) {
   const timerLabel = document.getElementById('timer-label');
   const badge = document.getElementById('spectator-badge');
 
-  const totalConnected = Object.keys(remotePlayers).length + ((!isSpectator && player.alive) ? 1 : 0);
+  const remoteCount = Object.keys(remotePlayers).length;
+  const totalConnected = remoteCount + ((!isSpectator && player.alive) ? 1 : 0);
 
   if (isSpectator) {
     if (vesDisplay) {
@@ -964,7 +1007,6 @@ function renderArenaFrame(dtFactor = 1) {
     camera.y = player.y - canvas.height / 2;
   }
 
-  // Cuadrícula de fondo
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.02)';
   ctx.lineWidth = 1;
   for (let x = -camera.x % 120; x < canvas.width; x += 120) {
@@ -974,7 +1016,6 @@ function renderArenaFrame(dtFactor = 1) {
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
   }
 
-  // Línea delimitadora del mapa (azul en preparación, roja en combate, verde al habilitar salida)
   const mapScreenX = 0 - camera.x;
   const mapScreenY = 0 - camera.y;
 
@@ -985,7 +1026,8 @@ function renderArenaFrame(dtFactor = 1) {
   ctx.strokeRect(mapScreenX, mapScreenY, mapSizeSafe, mapSizeSafe);
 
   if (mapaComidaActiva) {
-    arenaFoodOrbs.forEach(food => {
+    for (let i = 0; i < arenaFoodOrbs.length; i++) {
+      const food = arenaFoodOrbs[i];
       const sx = food.x - camera.x;
       const sy = food.y - camera.y;
       if (sx >= -20 && sx <= canvas.width + 20 && sy >= -20 && sy <= canvas.height + 20) {
@@ -994,11 +1036,11 @@ function renderArenaFrame(dtFactor = 1) {
         ctx.fillStyle = food.color || '#38bdf8';
         ctx.fill();
       }
-    });
+    }
   }
 
-  // Dibujar botín soltado al morir
-  sharedLootOrbs.forEach(orb => {
+  for (let i = 0; i < sharedLootOrbs.length; i++) {
+    const orb = sharedLootOrbs[i];
     const sx = orb.x - camera.x;
     const sy = orb.y - camera.y;
     const r = orb.radius || 7;
@@ -1008,9 +1050,11 @@ function renderArenaFrame(dtFactor = 1) {
       ctx.fillStyle = orb.color || '#facc15';
       ctx.fill();
     }
-  });
+  }
 
-  Object.values(remotePlayers).forEach(friend => drawPlayer(friend, camera, false, dtFactor));
+  for (const id in remotePlayers) {
+    drawPlayer(remotePlayers[id], camera, false, dtFactor);
+  }
 
   if (!isSpectator) {
     drawPlayer(player, camera, true, dtFactor);
@@ -1027,7 +1071,7 @@ function gameLoop(timestamp) {
   const rawElapsed = timestamp - lastTime;
   lastTime = timestamp;
 
-  const dtFactor = Math.min(1.8, Math.max(0.3, rawElapsed / (1000 / 60)));
+  const dtFactor = Math.min(1.6, Math.max(0.25, rawElapsed / (1000 / 60)));
 
   if (gameActive) {
     renderArenaFrame(dtFactor);
@@ -1167,7 +1211,10 @@ async function iniciarSalaConCarga() {
 
   activarBarraSalidaEnModalFin();
   startTimer();
-  requestAnimationFrame(gameLoop);
+  if (!loopStarted) {
+    loopStarted = true;
+    requestAnimationFrame(gameLoop);
+  }
 }
 
 iniciarSalaConCarga();

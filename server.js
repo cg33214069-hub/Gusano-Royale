@@ -42,6 +42,7 @@ process.on('unhandledRejection', (reason) => {
 // ==========================================
 const MAX_PLAYERS_PER_ROOM = 100;
 const MAX_LOOT_ORBS_PER_ROOM = 140;
+const MIN_MOVE_RELAY_MS = 35;
 
 const MAP_PRESETS = {
   pequeno: { width: 1400, height: 1000, foodCount: 90 },
@@ -272,13 +273,17 @@ io.on('connection', (socket) => {
       if (activeRoomPlayers[prevRoom]) {
         activeRoomPlayers[prevRoom].delete(socket.id);
       }
+      if (rooms[prevRoom] && rooms[prevRoom].players) {
+        delete rooms[prevRoom].players[socket.id];
+      }
     }
 
     socket.join(newRoom);
     socket.data.roomId = newRoom;
     socket.data.customPlayerId = data.playerId || socket.id;
-    socket.data.playerName = data.name || 'Jugador';
+    socket.data.playerName = String(data.name || 'Jugador').slice(0, 24);
     socket.data.isSpectator = Boolean(data.isSpectator);
+    lastMoveBySocket.delete(socket.id);
 
     if (!socket.data.isSpectator) {
       getRoomPlayerMap(newRoom).set(socket.id, {
@@ -290,10 +295,12 @@ io.on('connection', (socket) => {
     console.log(`🎮 ${socket.data.playerName} (${socket.data.customPlayerId}) entró a ${newRoom}`);
   });
 
-  // Reenvío de movimiento entre jugadores de la misma sala
+  // Reenvío limpio y validado de movimiento entre jugadores de la misma sala
   socket.on('player_move', (payload = {}) => {
-    const targetRoom = payload.room || socket.data.roomId;
-    if (!targetRoom || typeof targetRoom !== 'string') return;
+    const targetRoom = typeof payload.room === 'string' && payload.room.trim()
+      ? payload.room.trim()
+      : socket.data.roomId;
+    if (!targetRoom) return;
 
     const x = Number(payload.x);
     const y = Number(payload.y);
@@ -302,18 +309,29 @@ io.on('connection', (socket) => {
 
     const now = Date.now();
     const prevTime = lastMoveBySocket.get(socket.id) || 0;
-    if (now - prevTime < 45) return;
+    if (now - prevTime < MIN_MOVE_RELAY_MS) return;
     lastMoveBySocket.set(socket.id, now);
 
     const playerId = payload.id || socket.data.customPlayerId || socket.id;
     socket.data.lastPlayerId = playerId;
 
+    const speed = Number.isFinite(Number(payload.speed)) ? Number(payload.speed) : 1.9;
+    const length = Number.isFinite(Number(payload.length))
+      ? Math.max(5, Math.min(80, Math.floor(Number(payload.length))))
+      : 14;
+    const ves = Number.isFinite(Number(payload.ves)) ? Math.max(0, Math.floor(Number(payload.ves))) : 0;
+
     socket.to(targetRoom).emit('player_move', {
-      ...payload,
       id: playerId,
+      name: typeof payload.name === 'string' ? payload.name.slice(0, 24) : (socket.data.playerName || 'Jugador'),
       x,
       y,
       angle,
+      speed,
+      length,
+      ves,
+      skinId: typeof payload.skinId === 'string' ? payload.skinId : undefined,
+      color: typeof payload.color === 'string' ? payload.color : undefined,
       room: targetRoom
     });
   });
@@ -325,7 +343,6 @@ io.on('connection', (socket) => {
     if (!targetRoom) return;
 
     socket.to(targetRoom).emit('player_died', {
-      ...payload,
       id: deadId,
       room: targetRoom
     });
@@ -334,10 +351,10 @@ io.on('connection', (socket) => {
   // Reenviar lote de botín al morir
   socket.on('spawn_loot_batch', (payload = {}) => {
     const targetRoom = payload.room || socket.data.roomId;
-    if (!targetRoom) return;
+    if (!targetRoom || !Array.isArray(payload.orbs)) return;
 
     socket.to(targetRoom).emit('spawn_loot_batch', {
-      ...payload,
+      orbs: payload.orbs.slice(0, MAX_LOOT_ORBS_PER_ROOM),
       room: targetRoom
     });
   });
@@ -345,7 +362,7 @@ io.on('connection', (socket) => {
   // Reenviar orbe individual de botín
   socket.on('spawn_loot', (payload = {}) => {
     const targetRoom = payload.room || socket.data.roomId;
-    if (!targetRoom) return;
+    if (!targetRoom || !payload.orb && !payload.id) return;
 
     socket.to(targetRoom).emit('spawn_loot', {
       ...payload,
@@ -359,7 +376,8 @@ io.on('connection', (socket) => {
     if (!targetRoom) return;
 
     socket.to(targetRoom).emit('collect_loot', {
-      ...payload,
+      lootId: payload.lootId,
+      index: payload.index,
       room: targetRoom
     });
   });
