@@ -313,6 +313,7 @@ if (typeof io !== 'undefined') {
           targetAngle: payload.angle,
           renderAngle: payload.angle,
           currentSpeed: payload.speed || 1.9,
+          length: payload.length || 14,
           targetBody: payload.body
         };
       } else {
@@ -321,6 +322,7 @@ if (typeof io !== 'undefined') {
         p.targetY = payload.y;
         p.targetAngle = payload.angle;
         p.currentSpeed = payload.speed || 1.9;
+        p.length = payload.length || p.length || 14;
         p.ves = payload.ves;
         p.skinId = payload.skinId;
         p.color = payload.color;
@@ -510,9 +512,36 @@ function updateLocalPlayer(dtFactor = 1) {
     player.y = Math.max(margin, Math.min(mapSizeSafe - margin, player.y));
   }
 
-  player.body.unshift({ x: player.x, y: player.y });
-  while (player.body.length > player.length) {
+  if (!player.body || player.body.length === 0) {
+    player.body = [{ x: player.x, y: player.y }];
+  } else {
+    player.body[0].x = player.x;
+    player.body[0].y = player.y;
+  }
+
+  while (player.body.length < player.length) {
+    const last = player.body[player.body.length - 1] || { x: player.x, y: player.y };
+    player.body.push({ x: last.x, y: last.y });
+  }
+  while (player.body.length > player.length && player.body.length > 2) {
     player.body.pop();
+  }
+
+  const localSpacing = Math.max(2.2, player.radius * 0.42);
+  for (let i = 1; i < player.body.length; i++) {
+    const prev = player.body[i - 1];
+    const curr = player.body[i];
+    const dx = prev.x - curr.x;
+    const dy = prev.y - curr.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > localSpacing) {
+      const targetX = prev.x - (dx / dist) * localSpacing;
+      const targetY = prev.y - (dy / dist) * localSpacing;
+      const followLerp = Math.min(1, 0.65 * dtFactor);
+      curr.x += (targetX - curr.x) * followLerp;
+      curr.y += (targetY - curr.y) * followLerp;
+    }
   }
 
   if (mapaComidaActiva && arenaFoodOrbs.length > 0) {
@@ -573,6 +602,9 @@ function updateLocalPlayer(dtFactor = 1) {
   }
 }
 
+// ==========================================
+// 4. RENDERIZADO Y LÍNEA CONTINUA (FLUIDO / TIPO SEDA)
+// ==========================================
 function drawPlayer(p, camera, isLocal, dtFactor = 1) {
   const wormRadius = Math.max(4, 6.5 * Math.min(1.25, 1 + Math.sqrt(p.ves || 0) * 0.025));
 
@@ -594,31 +626,28 @@ function drawPlayer(p, camera, isLocal, dtFactor = 1) {
       let aDiff = p.targetAngle - p.renderAngle;
       while (aDiff < -Math.PI) aDiff += Math.PI * 2;
       while (aDiff > Math.PI) aDiff -= Math.PI * 2;
-      p.renderAngle += aDiff * Math.min(1, 0.24 * dtFactor);
+      p.renderAngle += aDiff * Math.min(1, 0.2 * dtFactor);
     }
 
-    // Avance predicho en la dirección actual
     p.x += Math.cos(p.renderAngle) * spd * dtFactor;
     p.y += Math.sin(p.renderAngle) * spd * dtFactor;
 
-    // Corrección suave hacia la última posición recibida del servidor
     if (p.targetX !== undefined && p.targetY !== undefined) {
       const dx = p.targetX - p.x;
       const dy = p.targetY - p.y;
       const dist = Math.hypot(dx, dy);
 
-      let correctionFactor = 0.12 * dtFactor;
-      if (dist > 250) {
-        correctionFactor = 0.45 * dtFactor;
-      } else if (dist > 70) {
-        correctionFactor = 0.22 * dtFactor;
+      let correctionFactor = 0.08 * dtFactor;
+      if (dist > 220) {
+        correctionFactor = 0.42 * dtFactor;
+      } else if (dist > 80) {
+        correctionFactor = 0.16 * dtFactor;
       }
 
       p.x += dx * Math.min(1, correctionFactor);
       p.y += dy * Math.min(1, correctionFactor);
     }
 
-    // Reconstrucción fluida del cuerpo siguiendo la cabeza con separación constante
     if (!p.body || p.body.length === 0) {
       p.body = [];
       for (let i = 0; i < desiredLen; i++) {
@@ -644,10 +673,10 @@ function drawPlayer(p, camera, isLocal, dtFactor = 1) {
         const dy = prev.y - curr.y;
         const dist = Math.hypot(dx, dy);
 
-        if (dist > 0.001) {
+        if (dist > segmentSpacing) {
           const targetX = prev.x - (dx / dist) * segmentSpacing;
           const targetY = prev.y - (dy / dist) * segmentSpacing;
-          const followLerp = Math.min(1, 0.55 * dtFactor);
+          const followLerp = Math.min(1, 0.6 * dtFactor);
           curr.x += (targetX - curr.x) * followLerp;
           curr.y += (targetY - curr.y) * followLerp;
         }
