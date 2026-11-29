@@ -63,6 +63,8 @@ const INITIAL_ROOMS = [
 ];
 
 const rooms = {};
+const activeRoomPlayers = {};
+const lastMoveBySocket = new Map();
 
 // Registro anti-duplicados en memoria con limpieza automática (TTL 2 horas)
 const processedTransactions = new Map();
@@ -79,6 +81,13 @@ setInterval(() => {
 
 function getMapDims(sizeKey) {
   return MAP_PRESETS[sizeKey] || MAP_PRESETS.mediano;
+}
+
+function getRoomPlayerMap(roomId) {
+  if (!activeRoomPlayers[roomId]) {
+    activeRoomPlayers[roomId] = new Map();
+  }
+  return activeRoomPlayers[roomId];
 }
 
 function clampInside(val, radius, maxLimit) {
@@ -254,30 +263,57 @@ io.on('connection', (socket) => {
 
   // Unión a sala usada por el script cliente (arena_ves_50, arena_ves_100, etc.)
   socket.on('join_room', (data = {}) => {
-    if (!data || !data.room) return;
+    if (!data || !data.room || typeof data.room !== 'string') return;
 
+    const newRoom = data.room.trim();
     const prevRoom = socket.data.roomId;
-    if (prevRoom && prevRoom !== data.room) {
+    if (prevRoom && prevRoom !== newRoom) {
       socket.leave(prevRoom);
+      if (activeRoomPlayers[prevRoom]) {
+        activeRoomPlayers[prevRoom].delete(socket.id);
+      }
     }
 
-    socket.join(data.room);
-    socket.data.roomId = data.room;
+    socket.join(newRoom);
+    socket.data.roomId = newRoom;
     socket.data.customPlayerId = data.playerId || socket.id;
     socket.data.playerName = data.name || 'Jugador';
     socket.data.isSpectator = Boolean(data.isSpectator);
 
-    console.log(`🎮 ${socket.data.playerName} (${socket.data.customPlayerId}) entró a ${data.room}`);
+    if (!socket.data.isSpectator) {
+      getRoomPlayerMap(newRoom).set(socket.id, {
+        id: socket.data.customPlayerId,
+        name: socket.data.playerName
+      });
+    }
+
+    console.log(`🎮 ${socket.data.playerName} (${socket.data.customPlayerId}) entró a ${newRoom}`);
   });
 
   // Reenvío de movimiento entre jugadores de la misma sala
   socket.on('player_move', (payload = {}) => {
     const targetRoom = payload.room || socket.data.roomId;
-    if (!targetRoom) return;
+    if (!targetRoom || typeof targetRoom !== 'string') return;
 
-    socket.data.lastPlayerId = payload.id || socket.data.customPlayerId || socket.id;
+    const x = Number(payload.x);
+    const y = Number(payload.y);
+    const angle = Number(payload.angle);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(angle)) return;
+
+    const now = Date.now();
+    const prevTime = lastMoveBySocket.get(socket.id) || 0;
+    if (now - prevTime < 45) return;
+    lastMoveBySocket.set(socket.id, now);
+
+    const playerId = payload.id || socket.data.customPlayerId || socket.id;
+    socket.data.lastPlayerId = playerId;
+
     socket.to(targetRoom).emit('player_move', {
       ...payload,
+      id: playerId,
+      x,
+      y,
+      angle,
       room: targetRoom
     });
   });
@@ -332,6 +368,12 @@ io.on('connection', (socket) => {
     console.log(`❌ Desconectado: ${socket.id}`);
     const targetRoom = socket.data.roomId;
     const leavingId = socket.data.lastPlayerId || socket.data.customPlayerId;
+
+    lastMoveBySocket.delete(socket.id);
+
+    if (targetRoom && activeRoomPlayers[targetRoom]) {
+      activeRoomPlayers[targetRoom].delete(socket.id);
+    }
 
     if (targetRoom && leavingId) {
       socket.to(targetRoom).emit('player_died', {
