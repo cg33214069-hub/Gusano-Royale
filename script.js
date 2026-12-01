@@ -50,7 +50,7 @@ function marcarPartidaCobrada(matchId) {
 }
 
 // ==========================================
-// UTILIDADES DE ÁNGULO Y SUAVIZADO
+// UTILIDADES DE ÁNGULO, RADIO Y SUAVIZADO
 // ==========================================
 function normalizeAngleDiff(target, current) {
   let diff = (target - current) % (Math.PI * 2);
@@ -66,6 +66,10 @@ function stepAngleTowards(current, target, maxStep, smoothFactor) {
     return current + desiredDelta;
   }
   return current + Math.sign(desiredDelta) * maxStep;
+}
+
+function getWormBodyRadius(vesAmount = 0) {
+  return Math.max(4, 6.5 * Math.min(1.25, 1 + Math.sqrt(Math.max(0, vesAmount)) * 0.025));
 }
 
 // ==========================================
@@ -511,7 +515,6 @@ function updateLocalPlayer(dtFactor = 1) {
     }
   }
 
-  // Limita el cambio angular máximo por frame para que giros bruscos sean fluidos y sin latigazos
   const maxTurnStep = 0.24 * safeDt;
   player.angle = stepAngleTowards(player.angle, aimAngle, maxTurnStep, 0.26 * safeDt);
 
@@ -601,8 +604,7 @@ function updateLocalPlayer(dtFactor = 1) {
       ? Math.PI
       : Math.abs(normalizeAngleDiff(player.angle, lastSentAngle));
 
-    // Envía cada ~65ms si giró/se movió, o cada ~140ms como latido base
-    if (elapsed >= 65 && (angleDelta > 0.035 || elapsed >= 140)) {
+    if (elapsed >= 55 && (angleDelta > 0.03 || elapsed >= 120)) {
       lastSendTime = now;
       lastSentAngle = player.angle;
       emitirEventoSala('player_move', {
@@ -638,7 +640,6 @@ function updateRemoteWormSmooth(p, dtFactor) {
     p.renderAngle = p.targetAngle ?? 0;
   }
 
-  // Si hay un desvío grande (reaparición o salto), reubica sin jalar diagonalmente
   let dx = 0;
   let dy = 0;
   let dist = 0;
@@ -657,7 +658,6 @@ function updateRemoteWormSmooth(p, dtFactor) {
     }
   }
 
-  // Mezcla el ángulo renderizado con el vector hacia targetX/targetY para evitar "jalones" en giros bruscos
   let desiredAngle = p.targetAngle ?? p.renderAngle;
   if (dist > 12) {
     const posAngle = Math.atan2(dy, dx);
@@ -669,18 +669,16 @@ function updateRemoteWormSmooth(p, dtFactor) {
   const maxRemoteTurn = 0.25 * dtFactor;
   p.renderAngle = stepAngleTowards(p.renderAngle, desiredAngle, maxRemoteTurn, 0.28 * dtFactor);
 
-  // Avanza a lo largo de su ángulo suavizado
   p.x += Math.cos(p.renderAngle) * spd * dtFactor;
   p.y += Math.sin(p.renderAngle) * spd * dtFactor;
 
-  // Corrección posicional suave solo cuando el desvío supera una pequeña tolerancia
   if (dist > 18) {
     const corr = Math.min(0.22, (dist - 18) * 0.004) * dtFactor;
     p.x += dx * Math.min(1, corr);
     p.y += dy * Math.min(1, corr);
   }
 
-  const wormRadius = Math.max(4, 6.5 * Math.min(1.25, 1 + Math.sqrt(p.ves || 0) * 0.025));
+  const wormRadius = getWormBodyRadius(p.ves || 0);
 
   if (!p.body || p.body.length === 0) {
     p.body = [];
@@ -722,7 +720,7 @@ function updateRemoteWormSmooth(p, dtFactor) {
 
 function drawPlayer(p, camera, isLocal, dtFactor = 1) {
   const safeDt = Math.min(1.6, Math.max(0.25, dtFactor));
-  const wormRadius = Math.max(4, 6.5 * Math.min(1.25, 1 + Math.sqrt(p.ves || 0) * 0.025));
+  const wormRadius = getWormBodyRadius(p.ves || 0);
 
   if (!isLocal) {
     updateRemoteWormSmooth(p, safeDt);
@@ -841,18 +839,22 @@ function checkRealPlayerCollisions() {
   if (isSpectator || !player.alive) return;
   if (currentPhase !== 'COMBAT' && currentPhase !== 'EXTRACTION_FREE') return;
 
-  const hitThreshold = player.radius + 7;
-  const hitThresholdSq = hitThreshold * hitThreshold;
+  const myHeadRadius = getWormBodyRadius(player.ves || 0);
 
   for (const id in remotePlayers) {
     const friend = remotePlayers[id];
     if (!friend || !friend.body || friend.body.length === 0) continue;
 
-    for (let i = 0; i < friend.body.length; i += 2) {
+    const friendBodyRadius = getWormBodyRadius(friend.ves || 0);
+    // Revisa todos los segmentos y suma el radio real de ambos cuerpos + margen por latencia
+    const hitThreshold = myHeadRadius + friendBodyRadius + 2.5;
+    const hitThresholdSq = hitThreshold * hitThreshold;
+
+    for (let i = 0; i < friend.body.length; i++) {
       const seg = friend.body[i];
       const dx = player.x - seg.x;
       const dy = player.y - seg.y;
-      if (dx * dx + dy * dy < hitThresholdSq) {
+      if (dx * dx + dy * dy <= hitThresholdSq) {
         player.alive = false;
         dropLootOnDeath(player.x, player.y, player.ves, player.body);
         emitirEventoSala('player_died', { id: player.id });
