@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Gusanos Royale - Acceso</title>
-  
+
   <!-- Enlace al Manifiesto PWA -->
   <link rel="manifest" href="./manifest.json">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#030712">
 
   <link rel="stylesheet" href="style.css">
-  
+
   <!-- Librería oficial de Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -24,8 +24,17 @@
       user-select: text;
       -webkit-user-select: text;
     }
+
     body {
-      background-color: #090d16;
+      position: relative;
+      background-color: #030712;
+      background-image:
+        linear-gradient(180deg, rgba(3, 7, 18, 0.18) 0%, rgba(3, 7, 18, 0.35) 55%, rgba(3, 7, 18, 0.55) 100%),
+        url('./fondo-gusanos.jpg');
+      background-size: cover;
+      background-position: center center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
       color: #ffffff;
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       display: flex;
@@ -33,63 +42,140 @@
       align-items: center;
       min-height: 100vh;
       margin: 0;
-      padding: 15px;
+      padding: 16px;
+      overflow-x: hidden;
     }
-    .auth-card {
-      background: #0f172a;
-      padding: 30px 25px;
-      border-radius: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+
+    .arena-container {
+      position: relative;
+      z-index: 2;
       width: 100%;
-      max-width: 420px;
-      text-align: center;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-      margin: auto;
+      max-width: 410px;
+      margin-top: 90px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
     }
-    .auth-card h1 { color: #38bdf8; margin-bottom: 5px; font-size: 1.6rem; }
-    .auth-card p { color: #94a3b8; font-size: 0.85rem; margin-bottom: 20px; }
-    .input-group {
+
+    /* TARJETA SÓLIDA Y NÍTIDA PARA TAPAR EL CUADRO DIBUJADO DEL CENTRO */
+    .auth-card {
+      background: #0b1220;
+      padding: 22px 20px;
+      border-radius: 18px;
+      border: 2px solid #38bdf8;
+      box-shadow:
+        0 16px 40px rgba(0, 0, 0, 0.9),
+        0 0 22px rgba(56, 189, 248, 0.35);
+      width: 100%;
+      text-align: center;
+      position: relative;
+    }
+
+    .brand-logo-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       margin-bottom: 12px;
+    }
+
+    .brand-logo-container .worm-avatar {
+      font-size: 2rem;
+      margin-bottom: 2px;
+    }
+
+    .brand-logo-container h2 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #facc15;
+    }
+
+    .brand-subtitle {
+      color: #cbd5e1;
+      font-size: 0.82rem;
+      margin-top: 3px;
+      margin-bottom: 8px;
+    }
+
+    .input-group {
+      margin-bottom: 11px;
       text-align: left;
     }
-    .input-group label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 4px; }
+
+    .input-group label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #94a3b8;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+
     .input-group input {
       width: 100%;
-      padding: 12px;
-      background: #1e293b;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 8px;
-      color: white;
-      font-size: 0.95rem;
+      padding: 11px 12px;
+      background: #111827;
+      border: 1.5px solid #334155;
+      border-radius: 10px;
+      color: #ffffff;
+      font-size: 0.92rem;
+      outline: none;
     }
+
+    .input-group input:focus {
+      border-color: #38bdf8;
+    }
+
     #referral-code-input {
       text-transform: uppercase;
       letter-spacing: 1px;
-      border-color: rgba(56, 189, 248, 0.45);
+      border-color: rgba(245, 158, 11, 0.6);
     }
+
     .btn-auth {
       width: 100%;
-      padding: 12px;
-      background: #22c55e;
-      color: white;
+      padding: 13px;
+      background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+      color: #ffffff;
       border: none;
-      border-radius: 8px;
-      font-weight: bold;
-      font-size: 1rem;
+      border-radius: 10px;
+      font-weight: 900;
+      font-size: 0.98rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
       cursor: pointer;
-      transition: background 0.2s, transform 0.1s;
-      margin-top: 10px;
+      margin-top: 8px;
     }
-    .btn-auth:active { transform: scale(0.98); }
-    .btn-auth:hover { background: #16a34a; }
+
+    .btn-auth:hover {
+      background: linear-gradient(135deg, #4ade80 0%, #22c55e 100%);
+    }
+
+    .btn-auth:active {
+      transform: translateY(1px);
+    }
+
     .switch-auth {
-      margin-top: 15px;
-      font-size: 0.85rem;
+      margin-top: 14px;
+      font-size: 0.84rem;
       color: #94a3b8;
     }
-    .switch-auth span { color: #38bdf8; cursor: pointer; font-weight: bold; }
-    .switch-auth span:hover { text-decoration: underline; }
-    .register-fields { display: none; }
+
+    .switch-auth span {
+      color: #38bdf8;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .switch-auth span:hover {
+      text-decoration: underline;
+    }
+
+    .register-fields {
+      display: none;
+    }
 
     /* CONTROLES TÁCTILES FLOTANTES PARA MÓVIL */
     #mobile-controls {
@@ -108,7 +194,6 @@
       background: rgba(15, 23, 42, 0.6);
       padding: 8px;
       border-radius: 50%;
-      backdrop-filter: blur(4px);
       border: 1px solid rgba(255, 255, 255, 0.15);
     }
     .dpad-btn {
@@ -129,59 +214,106 @@
     #btn-left { grid-column: 1; grid-row: 2; }
     #btn-right { grid-column: 3; grid-row: 2; }
     #btn-down { grid-column: 2; grid-row: 3; }
+
+    @media (max-width: 600px) {
+      body {
+        background-attachment: scroll;
+        background-position: center center;
+        padding: 12px;
+      }
+
+      .arena-container {
+        margin-top: 16px;
+        max-width: 100%;
+      }
+
+      .auth-card {
+        padding: 18px 16px;
+        border-radius: 16px;
+      }
+
+      .brand-logo-container {
+        margin-bottom: 8px;
+      }
+
+      .brand-logo-container h2 {
+        font-size: 1.15rem;
+      }
+
+      .input-group {
+        margin-bottom: 9px;
+      }
+
+      .input-group input {
+        padding: 10px 11px;
+        font-size: 0.9rem;
+      }
+
+      .btn-auth {
+        padding: 12px;
+        font-size: 0.92rem;
+      }
+    }
+    
   </style>
 </head>
 <body>
 
-  <div class="auth-card">
-    <h1 id="auth-title">🐛 Gusanos Royale</h1>
-    <p id="auth-subtitle">Inicia sesión para entrar a las arenas</p>
+  <div class="arena-container">
+    <!-- TARJETA ACCESO / REGISTRO -->
+    <div class="auth-card">
+      <div class="brand-logo-container">
+        <div class="worm-avatar">🐛</div>
+        <h2 id="auth-title">GUSANOS ROYALE</h2>
+        <span id="auth-subtitle" class="brand-subtitle">Inicia sesión para entrar a las arenas</span>
+      </div>
 
-    <div id="auth-form">
-      <!-- CAMPOS EXCLUSIVOS DE REGISTRO -->
-      <div id="register-extra-fields" class="register-fields">
+      <div id="auth-form">
+        <!-- CAMPOS EXCLUSIVOS DE REGISTRO -->
+        <div id="register-extra-fields" class="register-fields">
+          <div class="input-group">
+            <label for="fullname-input">Nombre Completo</label>
+            <input type="text" id="fullname-input" placeholder="Ej. Juan Perez">
+          </div>
+
+          <div class="input-group">
+            <label for="username-input">Nombre de Usuario / Apodo</label>
+            <input type="text" id="username-input" placeholder="Ej. Papa123">
+          </div>
+
+          <div class="input-group">
+            <label for="phone-input">Número de Teléfono / Celular</label>
+            <input type="text" id="phone-input" placeholder="Ej. +584121234567">
+          </div>
+
+          <div class="input-group">
+            <label for="referral-code-input">Código Promocional (Obligatorio)</label>
+            <input type="text" id="referral-code-input" placeholder="Ej. GR-A8K29P" maxlength="20" required>
+          </div>
+        </div>
+
+        <!-- CAMPOS COMUNES -->
         <div class="input-group">
-          <label for="fullname-input">Nombre Completo</label>
-          <input type="text" id="fullname-input" placeholder="Ej. Juan Perez">
+          <label for="email-input">Correo Electrónico</label>
+          <input type="email" id="email-input" placeholder="tu_correo@gmail.com">
         </div>
 
         <div class="input-group">
-          <label for="username-input">Nombre de Usuario / Apodo</label>
-          <input type="text" id="username-input" placeholder="Ej. Papa123">
+          <label for="password-input">Contraseña</label>
+          <input type="password" id="password-input" placeholder="••••••••">
         </div>
 
-        <div class="input-group">
-          <label for="phone-input">Número de Teléfono / Celular</label>
-          <input type="text" id="phone-input" placeholder="Ej. +584121234567">
+        <!-- CONFIRMAR CONTRASEÑA -->
+        <div class="input-group register-fields" id="confirm-password-container">
+          <label for="confirm-password-input">Confirmar Contraseña</label>
+          <input type="password" id="confirm-password-input" placeholder="••••••••">
         </div>
 
-        <div class="input-group">
-          <label for="referral-code-input">Código Promocional (Obligatorio)</label>
-          <input type="text" id="referral-code-input" placeholder="Ej. GR-A8K29P" maxlength="20" required>
+        <button class="btn-auth" id="auth-btn" onclick="handleAuth()">Ingresar a la Arena</button>
+
+        <div class="switch-auth">
+          <span id="switch-text" onclick="toggleMode()">¿No tienes cuenta? ¡Regístrate aquí!</span>
         </div>
-      </div>
-
-      <!-- CAMPOS COMUNES -->
-      <div class="input-group">
-        <label for="email-input">Correo Electrónico</label>
-        <input type="email" id="email-input" placeholder="tu_correo@gmail.com">
-      </div>
-
-      <div class="input-group">
-        <label for="password-input">Contraseña</label>
-        <input type="password" id="password-input" placeholder="••••••••">
-      </div>
-
-      <!-- CONFIRMAR CONTRASEÑA -->
-      <div class="input-group register-fields" id="confirm-password-container">
-        <label for="confirm-password-input">Confirmar Contraseña</label>
-        <input type="password" id="confirm-password-input" placeholder="••••••••">
-      </div>
-
-      <button class="btn-auth" id="auth-btn" onclick="handleAuth()">Iniciar Sesión</button>
-
-      <div class="switch-auth">
-        <span id="switch-text" onclick="toggleMode()">¿No tienes cuenta? Regístrate aquí</span>
       </div>
     </div>
   </div>
@@ -260,7 +392,7 @@
     // Inicialización segura de Supabase global
     const SUPABASE_URL = 'https://odecdkuwbkcvqekuekoc.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kZWNka3V3YmtjdnFla3Vla29jIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMzMTQzNDIsImV4cCI6MjEwODg5MDM0Mn0.Hi8GemXv6_ZDyBTPwJVqwAABlQ24smArzNhATaRYs7A';
-    
+
     let supabaseClient = null;
     try {
       if (window.supabase) {
@@ -316,11 +448,11 @@
 
     function toggleMode() {
       isRegistering = !isRegistering;
-      
-      document.getElementById('auth-title').innerText = isRegistering ? "📝 Crear Cuenta" : "🐛 Gusanos Royale";
+
+      document.getElementById('auth-title').innerText = isRegistering ? "CREAR CUENTA" : "GUSANOS ROYALE";
       document.getElementById('auth-subtitle').innerText = isRegistering ? "Completa tus datos para registrarte" : "Inicia sesión para entrar a las arenas";
-      document.getElementById('auth-btn').innerText = isRegistering ? "Registrarse" : "Iniciar Sesión";
-      document.getElementById('switch-text').innerText = isRegistering ? "¿Ya tienes cuenta? Inicia sesión" : "¿No tienes cuenta? Regístrate aquí";
+      document.getElementById('auth-btn').innerText = isRegistering ? "Registrarse" : "Ingresar a la Arena";
+      document.getElementById('switch-text').innerText = isRegistering ? "¿Ya tienes cuenta? Inicia sesión" : "¿No tienes cuenta? ¡Regístrate aquí!";
 
       const extraFields = document.querySelectorAll('.register-fields');
       extraFields.forEach(el => {
@@ -401,10 +533,10 @@
             const nuevoCodigoPropio = generarCodigoReferidoPropio();
 
             const { error: profileError } = await supabaseClient.from('profiles').insert([
-              { 
-                id: data.user.id, 
+              {
+                id: data.user.id,
                 full_name: fullname,
-                username: username, 
+                username: username,
                 phone: phone,
                 email: email,
                 balance: 0,
@@ -413,7 +545,7 @@
                 referred_by: validacionPromo.codigo
               }
             ]);
-            
+
             if (profileError) {
               console.error("Error al crear perfil:", profileError);
               throw profileError;
@@ -447,7 +579,7 @@
           if (error) throw error;
 
           alert("¡Bienvenido de vuelta!");
-          
+
           const userNick = email.split('@')[0];
           localStorage.setItem('user_id', data.user.id);
           localStorage.setItem('user_email', email);
@@ -460,7 +592,7 @@
         alert("Error: " + err.message);
       } finally {
         authBtn.disabled = false;
-        authBtn.innerText = isRegistering ? "Registrarse" : "Iniciar Sesión";
+        authBtn.innerText = isRegistering ? "Registrarse" : "Ingresar a la Arena";
       }
     }
 
