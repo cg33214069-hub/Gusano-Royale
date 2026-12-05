@@ -60,9 +60,13 @@
     .live-ticker-track {
       display: inline-flex;
       align-items: center;
-      gap: 28px;
-      animation: rodar-retiros 26s linear infinite;
+      gap: 24px;
+      padding-left: 4px;
       will-change: transform;
+    }
+
+    .live-ticker-track.is-scrolling {
+      animation: rodar-retiros 26s linear infinite;
     }
 
     .live-ticker-track:hover {
@@ -115,6 +119,7 @@
       align-items: center;
       justify-content: center;
       font-size: 1.2rem;
+      flex-shrink: 0;
     }
 
     .brand-title {
@@ -196,6 +201,68 @@
       justify-content: center;
       font-weight: bold;
       font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 768px) {
+      .navbar {
+        padding: 10px 12px;
+        gap: 8px;
+      }
+
+      .brand-title {
+        font-size: 0.98rem;
+      }
+
+      .nav-links {
+        width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 6px;
+        padding-bottom: 4px;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .nav-links::-webkit-scrollbar {
+        display: none;
+      }
+
+      .nav-link {
+        white-space: nowrap;
+        font-size: 0.78rem;
+        padding: 6px 10px;
+        flex-shrink: 0;
+      }
+
+      .nav-user {
+        width: 100%;
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      .balance-pill {
+        padding: 5px 10px;
+        font-size: 0.75rem;
+        gap: 5px;
+      }
+
+      .balance-pill-label {
+        display: none;
+      }
+
+      .kyc-pill {
+        padding: 5px 8px;
+        font-size: 0.72rem;
+        white-space: nowrap;
+      }
+
+      .user-avatar {
+        width: 30px;
+        height: 30px;
+        font-size: 0.78rem;
+      }
     }
 
     /* ETIQUETAS DE ESTADO KYC (ROJO / AMARILLO / VERDE) */
@@ -1347,6 +1414,7 @@
       const aprobados = (Array.isArray(lista) ? lista : []).filter(esRetiroAprobado);
 
       if (aprobados.length === 0) {
+        track.classList.remove('is-scrolling');
         track.innerHTML = `<span class="ticker-item">Aún no hay retiros aprobados registrados.</span>`;
         return;
       }
@@ -1357,7 +1425,9 @@
         return `<span class="ticker-item">💸 <strong>${nombre}</strong> retiró <strong>${montoFmt}</strong></span>`;
       }).join('');
 
-      track.innerHTML = aprobados.length > 1 ? (items + items) : items;
+      const debeRodar = aprobados.length > 1;
+      track.classList.toggle('is-scrolling', debeRodar);
+      track.innerHTML = debeRodar ? (items + items) : items;
     }
 
     async function cargarUltimosWithdrawals() {
