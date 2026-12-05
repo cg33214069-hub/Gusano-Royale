@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gusanos Royale - Dashboard & Depósitos</title>
+  <title>Gusanos Royale - Dashboard &amp; Depósitos</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
@@ -15,7 +15,13 @@
     }
 
     body {
-      background-color: #030712;
+      background-color: #060b16;
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.16), transparent 38%),
+        radial-gradient(circle at 88% 22%, rgba(34, 197, 94, 0.14), transparent 40%),
+        radial-gradient(circle at 50% 88%, rgba(217, 119, 6, 0.14), transparent 45%),
+        linear-gradient(180deg, rgba(6, 11, 22, 0.84) 0%, rgba(10, 17, 32, 0.94) 100%);
+      background-attachment: fixed;
       color: #f3f4f6;
       min-height: 100vh;
       display: flex;
@@ -29,9 +35,62 @@
       -webkit-user-select: text;
     }
 
+    /* CINTA RODANTE DE RETIROS APROBADOS */
+    .live-ticker-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(90deg, rgba(15, 23, 42, 0.96), rgba(24, 35, 58, 0.96));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-left: 4px solid #22c55e;
+      padding: 10px 14px;
+      margin-bottom: 18px;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .live-ticker-viewport {
+      position: relative;
+      overflow: hidden;
+      flex: 1;
+      white-space: nowrap;
+    }
+
+    .live-ticker-track {
+      display: inline-flex;
+      align-items: center;
+      gap: 28px;
+      animation: rodar-retiros 26s linear infinite;
+      will-change: transform;
+    }
+
+    .live-ticker-track:hover {
+      animation-play-state: paused;
+    }
+
+    .ticker-item {
+      font-size: 0.86rem;
+      color: #e2e8f0;
+    }
+
+    .ticker-item strong {
+      color: #4ade80;
+    }
+
+    @keyframes rodar-retiros {
+      0% {
+        transform: translateX(0%);
+      }
+      100% {
+        transform: translateX(-50%);
+      }
+    }
+
     /* BARRA SUPERIOR / NAVBAR */
     .navbar {
-      background: #0b0f19;
+      background: rgba(11, 15, 25, 0.92);
+      backdrop-filter: blur(8px);
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       padding: 12px 24px;
       display: flex;
@@ -212,7 +271,7 @@
     .main-container {
       max-width: 1200px;
       margin: 0 auto;
-      padding: 24px;
+      padding: 20px 24px 28px;
       width: 100%;
       flex: 1;
     }
@@ -227,11 +286,12 @@
 
     /* BANNER HERO Y MÓDULOS */
     .hero-section {
-      background: linear-gradient(135deg, #0b132b 0%, #111827 100%);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: linear-gradient(135deg, rgba(11, 19, 43, 0.92) 0%, rgba(17, 24, 39, 0.92) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.16);
       border-radius: 16px;
       padding: 28px;
       margin-bottom: 24px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
     }
 
     .hero-badge {
@@ -280,8 +340,8 @@
     }
 
     .stat-card-single {
-      background: #0b0f19;
-      border: 1px solid rgba(56, 189, 248, 0.2);
+      background: rgba(11, 15, 25, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.25);
       border-radius: 16px;
       padding: 24px;
       display: flex;
@@ -311,7 +371,7 @@
 
     /* MÓDULO DE DEPÓSITOS Y RETIROS */
     .deposit-card {
-      background: #0b0f19;
+      background: rgba(11, 15, 25, 0.92);
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 16px;
       padding: 24px;
@@ -475,7 +535,7 @@
 
     .room-card {
       position: relative;
-      background: #0b0f19;
+      background: rgba(11, 15, 25, 0.92);
       border-radius: 12px;
       border: 1px solid rgba(255, 255, 255, 0.08);
       padding: 20px;
@@ -824,7 +884,7 @@
       <button class="nav-link" onclick="switchTab('deposit', event)">💳 Depositar</button>
       <button class="nav-link" onclick="switchTab('withdraw', event)">💸 Retirar</button>
       <button class="nav-link" onclick="switchTab('history', event)">📜 Historial</button>
-      <button class="nav-link" onclick="switchTab('profile', event)">👤 Perfil & Cuentas</button>
+      <button class="nav-link" onclick="switchTab('profile', event)">👤 Perfil &amp; Cuentas</button>
     </nav>
 
     <div class="nav-user">
@@ -843,6 +903,15 @@
 
   <!-- CONTENEDOR PRINCIPAL -->
   <main class="main-container">
+
+    <!-- CINTA RODANTE DE RETIROS APROBADOS (TABLA: withdrawals) -->
+    <div class="live-ticker-bar" aria-live="polite">
+      <div class="live-ticker-viewport">
+        <div class="live-ticker-track" id="retiros-ticker-track">
+          <span class="ticker-item">Cargando retiros aprobados...</span>
+        </div>
+      </div>
+    </div>
 
     <!-- VISTA 1: LOBBY DE SALAS -->
     <section id="view-lobby" class="view-section active">
@@ -865,7 +934,7 @@
       </div>
 
       <!-- TARJETA REDISEÑADA: SALA DE PRÁCTICA (SIEMPRE DISPONIBLE) -->
-      <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(15, 23, 42, 0.9) 100%); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 16px; padding: 20px; margin-bottom: 25px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 15px; box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);">
+      <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(15, 23, 42, 0.92) 100%); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 16px; padding: 20px; margin-bottom: 25px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 15px; box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);">
         <div>
           <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px;">
             <span style="background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; font-size: 0.7rem; font-weight: 800; padding: 3px 10px; border-radius: 20px; text-transform: uppercase;">Modo Entrenamiento</span>
@@ -1000,7 +1069,7 @@
           <select id="saved-accounts-select">
             <option value="">Cargando cuentas...</option>
           </select>
-          <small style="color: #64748b; font-size: 0.75rem; margin-top: 4px; display: block;">¿No aparece ninguna cuenta? Ve a la pestaña "Perfil & Cuentas" para registrar tus datos.</small>
+          <small style="color: #64748b; font-size: 0.75rem; margin-top: 4px; display: block;">¿No aparece ninguna cuenta? Ve a la pestaña "Perfil &amp; Cuentas" para registrar tus datos.</small>
         </div>
 
         <button class="btn-confirm-deposit" style="background: #eab308; color: #000; margin-top: 10px;" onclick="submitWithdrawal()">SOLICITAR RETIRO PAGO MÓVIL</button>
@@ -1226,6 +1295,121 @@
     
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let selectedPaymentMethod = 'pago_movil';
+
+    // --- CINTA DE RETIROS APROBADOS REALES DESDE SUPABASE (TABLA: withdrawals) ---
+    function esRetiroAprobado(registro) {
+      if (!registro) return false;
+      const valEstado = String(registro.estado ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      const valStatus = String(registro.status ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      const aprobados = ['aprobado', 'aprobada', 'aprovado', 'aprovada', 'approved', 'completado', 'completada', 'completed', 'pagado', 'verificado'];
+      return aprobados.includes(valEstado) || aprobados.includes(valStatus);
+    }
+
+    function obtenerNombreRetiroReal(registro, mapaPerfiles = {}) {
+      const directo = String(
+        registro.username ||
+        registro.player_name ||
+        registro.usuario ||
+        registro.user_name ||
+        registro.nombre ||
+        ''
+      ).trim();
+
+      if (directo) {
+        return directo.includes('@') ? directo.split('@')[0] : directo;
+      }
+
+      if (registro.user_id && mapaPerfiles[registro.user_id]) {
+        const prof = mapaPerfiles[registro.user_id];
+        const nom = String(prof.username || prof.full_name || prof.name || (prof.email ? prof.email.split('@')[0] : '')).trim();
+        if (nom) return nom;
+      }
+
+      if (registro.user_email) {
+        return String(registro.user_email).split('@')[0];
+      }
+
+      return 'Jugador';
+    }
+
+    function formatearMontoRetiroVes(monto) {
+      const num = Number(monto) || 0;
+      return num.toLocaleString('es-VE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + ' VES';
+    }
+
+    function renderizarCintaWithdrawals(lista, mapaPerfiles = {}) {
+      const track = document.getElementById('retiros-ticker-track');
+      if (!track) return;
+
+      const aprobados = (Array.isArray(lista) ? lista : []).filter(esRetiroAprobado);
+
+      if (aprobados.length === 0) {
+        track.innerHTML = `<span class="ticker-item">Aún no hay retiros aprobados registrados.</span>`;
+        return;
+      }
+
+      const items = aprobados.map((r) => {
+        const nombre = obtenerNombreRetiroReal(r, mapaPerfiles);
+        const montoFmt = formatearMontoRetiroVes(r.amount ?? r.monto);
+        return `<span class="ticker-item">💸 <strong>${nombre}</strong> retiró <strong>${montoFmt}</strong></span>`;
+      }).join('');
+
+      track.innerHTML = aprobados.length > 1 ? (items + items) : items;
+    }
+
+    async function cargarUltimosWithdrawals() {
+      let filas = [];
+
+      const { data, error } = await supabaseClient
+        .from('withdrawals')
+        .select('*')
+        .order('fecha', { ascending: false })
+        .limit(20);
+
+      if (!error && Array.isArray(data)) {
+        filas = data;
+      } else {
+        const fallback = await supabaseClient
+          .from('withdrawals')
+          .select('*')
+          .limit(20);
+        if (!fallback.error && Array.isArray(fallback.data)) {
+          filas = fallback.data;
+        }
+      }
+
+      const idsUsuarios = [...new Set(filas.map(f => f.user_id).filter(Boolean))];
+      const mapaPerfiles = {};
+
+      if (idsUsuarios.length > 0) {
+        const { data: perfiles } = await supabaseClient
+          .from('profiles')
+          .select('*')
+          .in('id', idsUsuarios);
+
+        if (Array.isArray(perfiles)) {
+          perfiles.forEach(p => {
+            mapaPerfiles[p.id] = p;
+          });
+        }
+      }
+
+      renderizarCintaWithdrawals(filas, mapaPerfiles);
+    }
+
+    supabaseClient
+      .channel('withdrawals-cinta-aprobados')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'withdrawals' },
+        () => {
+          cargarUltimosWithdrawals();
+        }
+      )
+      .subscribe();
 
     // --- ESTADO DE APERTURA / BLOQUEO DE SALAS (CONTROLADO DESDE ADMIN) ---
     const estadoSalasAbiertas = {
@@ -1832,7 +2016,6 @@
       const estadoVal = normalizarTextoEstado(registro.estado);
       const statusVal = normalizarTextoEstado(registro.status);
 
-      // Si uno de los dos está aprobado/rechazado y el otro sigue en pendiente o vacío, prioriza el resuelto
       const resueltosAprobados = ['aprobado', 'aprobada', 'aprovado', 'aprovada', 'approved', 'completado', 'completada', 'completed', 'verificado', 'pagado'];
       const resueltosRechazados = ['rechazado', 'rechazada', 'rejected', 'cancelado', 'cancelada', 'cancelled', 'denegado'];
 
@@ -2270,7 +2453,7 @@
         .eq('user_id', userId);
 
       if (error || !data || data.length === 0) {
-        selectEl.innerHTML = '<option value="">No tienes cuentas guardadas. Ve a "Perfil & Cuentas"</option>';
+        selectEl.innerHTML = '<option value="">No tienes cuentas guardadas. Ve a "Perfil &amp; Cuentas"</option>';
         return;
       }
 
@@ -2436,7 +2619,7 @@
       const { error: errInsert } = await supabaseClient
         .from('withdrawals')
         .insert([{ 
-          user_id: profile.id, 
+          user_id: profile.id,
           amount: amount,
           monto: amount, 
           cuenta_bancaria: selectElement, 
@@ -2476,6 +2659,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       aplicarEstadoVisualSalas();
       cargarEstadoSalas();
+      cargarUltimosWithdrawals();
       loadUserData();
       cargarDatosReferidosPerfil();
       selectPaymentMethod('pago_movil');

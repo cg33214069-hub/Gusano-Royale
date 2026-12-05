@@ -1141,10 +1141,17 @@
       await cargarDepositosAdmin();
       await cargarSolicitudesKycAdmin();
 
-      const { data: withdrawals } = await supabaseClient
+      let { data: withdrawals, error: errWith } = await supabaseClient
         .from('withdrawals')
         .select('*')
-        .order('created_at', { ascending: false });
+        .order('fecha', { ascending: false });
+
+      if (errWith) {
+        const fallbackWith = await supabaseClient
+          .from('withdrawals')
+          .select('*');
+        withdrawals = fallbackWith.data || [];
+      }
 
       let totalWithdrawn = 0;
       let totalDeposited = 0; 
@@ -1155,29 +1162,48 @@
         .eq('status', 'aprobado');
 
       if (depAprobados) {
-        totalDeposited = depAprobados.reduce((sum, item) => sum + Number(item.amount), 0);
+        totalDeposited = depAprobados.reduce((sum, item) => sum + Number(item.amount || 0), 0);
       }
 
       const withBody = document.getElementById('withdrawals-table-body');
       if (withdrawals && withdrawals.length > 0) {
         withBody.innerHTML = withdrawals.map(w => {
-          if (w.status === 'Aprobado' || w.status === 'aprobado') totalWithdrawn += Number(w.amount);
+          const montoRetiro = Number(w.amount ?? w.monto ?? 0);
+          const estadoNorm = String(w.status ?? w.estado ?? 'pendiente')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .trim();
+
+          const estaPendiente = !estadoNorm || estadoNorm === 'pendiente' || estadoNorm === 'pending';
+          const estaAprobado = ['aprobado', 'aprobada', 'aprovado', 'aprovada', 'approved', 'completado', 'pagado'].includes(estadoNorm);
+          const estaRechazado = ['rechazado', 'rechazada', 'rejected', 'cancelado'].includes(estadoNorm);
+
+          if (estaAprobado) totalWithdrawn += montoRetiro;
+
           const userData = getProfileData(w.user_id);
-          const accountInfo = w.account_details || w.account_info || 'N/A';
-          const badgeClass = `badge-${w.status || 'Pendiente'}`;
+          const accountInfo = w.account_details || w.cuenta_bancaria || w.account_info || 'N/A';
+          const fechaRaw = w.fecha || w.created_at;
+          const fechaTexto = fechaRaw ? new Date(fechaRaw).toLocaleString() : 'Reciente';
+
+          const etiquetaEstado = estaAprobado ? 'Aprobado' : (estaRechazado ? 'Rechazado' : 'Pendiente');
+          const badgeClass = `badge-${etiquetaEstado}`;
+
+          const cuentaEscapada = String(accountInfo).replace(/'/g, "\\'");
+          const telefonoEscapado = String(userData.phone || '').replace(/'/g, "\\'");
 
           return `
             <tr>
-              <td>${new Date(w.created_at).toLocaleString()}</td>
+              <td>${fechaTexto}</td>
               <td><strong>${userData.name}</strong></td>
               <td>${w.method || 'Pago Móvil'}</td>
-              <td>${Number(w.amount).toLocaleString('es-VE')} VES</td>
+              <td>${montoRetiro.toLocaleString('es-VE')} VES</td>
               <td style="font-size:0.85rem; color:#38bdf8;">${accountInfo}</td>
-              <td><span class="badge ${badgeClass}">${w.status || 'Pendiente'}</span></td>
+              <td><span class="badge ${badgeClass}">${etiquetaEstado}</span></td>
               <td>
-                ${(!w.status || w.status === 'Pendiente') ? `
-                  <button class="btn-approve" onclick="openWithdrawalModal('${w.id}', '${w.user_id}', ${w.amount}, '${accountInfo}', '${userData.phone}')">Aprobar</button>
-                  <button class="btn-reject" onclick="rejectTransaction('withdrawals', '${w.id}')">Rechazar</button>
+                ${estaPendiente ? `
+                  <button type="button" class="btn-approve" onclick="openWithdrawalModal('${w.id}', '${w.user_id}', ${montoRetiro}, '${cuentaEscapada}', '${telefonoEscapado}')">Aprobar</button>
+                  <button type="button" class="btn-reject" onclick="rejectTransaction('withdrawals', '${w.id}')">Rechazar</button>
                 ` : '<span style="color:#64748b; font-size:0.8rem;">Procesado</span>'}
               </td>
             </tr>
@@ -1300,7 +1326,8 @@
 
     function openWithdrawalModal(id, userId, amount, account, phone) {
       activeWithdrawal = { id, userId, amount, account };
-      document.getElementById('modal-user-display').innerText = userId;
+      const userData = getProfileData(userId);
+      document.getElementById('modal-user-display').innerText = userData.name || userId;
       document.getElementById('modal-account-display').innerText = account;
       document.getElementById('modal-requested-amount').innerText = Number(amount).toLocaleString('es-VE') + ' VES';
       document.getElementById('input-user-phone').value = phone || '';
@@ -1342,7 +1369,7 @@
 
       const { error } = await supabaseClient
         .from('withdrawals')
-        .update({ status: 'Aprobado' })
+        .update({ estado: 'aprobado', status: 'aprobado' })
         .eq('id', activeWithdrawal.id);
 
       if (error) {
@@ -1368,7 +1395,7 @@
       if (!confirm("¿Estás seguro de rechazar esta solicitud?")) return;
       const { error } = await supabaseClient
         .from(table)
-        .update({ status: 'Rechazado' })
+        .update({ estado: 'rechazado', status: 'rechazado' })
         .eq('id', id);
 
       if (error) {
