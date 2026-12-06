@@ -46,6 +46,48 @@
       overflow-x: hidden;
     }
 
+    /* AVISO FLOTANTE LIMPIO (SIN VENTANA DEL NAVEGADOR) */
+    .aviso-limpio {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      width: calc(100% - 32px);
+      max-width: 420px;
+      background: #0b1220;
+      color: #f8fafc;
+      border: 1.5px solid rgba(56, 189, 248, 0.5);
+      border-left: 5px solid #22c55e;
+      padding: 13px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      line-height: 1.4;
+      text-align: center;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.75);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 99999;
+    }
+
+    .aviso-limpio.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .aviso-limpio.error {
+      border-color: rgba(248, 113, 113, 0.55);
+      border-left-color: #ef4444;
+      color: #fecaca;
+    }
+
+    .aviso-limpio.warn {
+      border-color: rgba(250, 204, 21, 0.55);
+      border-left-color: #facc15;
+      color: #fef08a;
+    }
+
     .arena-container {
       position: relative;
       z-index: 2;
@@ -254,10 +296,11 @@
         font-size: 0.92rem;
       }
     }
-    
   </style>
 </head>
 <body>
+
+  <div id="aviso-limpio" class="aviso-limpio" role="status" aria-live="polite"></div>
 
   <div class="arena-container">
     <!-- TARJETA ACCESO / REGISTRO -->
@@ -329,6 +372,41 @@
   </div>
 
   <script>
+    let temporizadorAviso;
+
+    function mostrarAviso(mensaje, tipo = 'ok', duracionMs = 2400) {
+      const el = document.getElementById('aviso-limpio');
+      if (!el) return;
+
+      el.textContent = mensaje;
+      el.classList.remove('ok', 'error', 'warn');
+      el.classList.add(tipo, 'visible');
+
+      clearTimeout(temporizadorAviso);
+      temporizadorAviso = setTimeout(() => {
+        el.classList.remove('visible');
+      }, duracionMs);
+    }
+
+    function traducirErrorAuth(mensajeRaw) {
+      const msg = String(mensajeRaw || '');
+      const bajo = msg.toLowerCase();
+
+      if (bajo.includes('invalid login credentials')) {
+        return 'Correo o contraseña incorrectos.';
+      }
+      if (bajo.includes('email not confirmed')) {
+        return 'Debes confirmar tu correo electrónico antes de iniciar sesión.';
+      }
+      if (bajo.includes('user already registered') || bajo.includes('already exists')) {
+        return 'Este correo ya está registrado.';
+      }
+      if (bajo.includes('password should be at least')) {
+        return 'La contraseña debe tener al menos 6 caracteres.';
+      }
+      return msg || 'Ocurrió un error al procesar tu solicitud.';
+    }
+
     // --- BLOQUEO DE TECLAS DE CONSOLA / INSPECTOR Y CLIC DERECHO ---
     document.addEventListener('keydown', function(e) {
       const key = (e.key || '').toUpperCase();
@@ -420,7 +498,7 @@
       if (!codigoLimpio) {
         return {
           ok: false,
-          mensaje: "❌ El código promocional es obligatorio para registrarte."
+          mensaje: "El código promocional es obligatorio para registrarte."
         };
       }
 
@@ -433,7 +511,7 @@
       if (error || !referente) {
         return {
           ok: false,
-          mensaje: "❌ El código promocional ingresado no existe o no es válido."
+          mensaje: "El código promocional ingresado no existe o no es válido."
         };
       }
 
@@ -462,7 +540,7 @@
 
     async function handleAuth() {
       if (!supabaseClient) {
-        alert("Error crítico: Supabase no se pudo conectar. Revisa tu conexión a internet.");
+        mostrarAviso("No se pudo conectar con el servidor. Revisa tu conexión a internet.", "error", 2800);
         return;
       }
 
@@ -471,7 +549,7 @@
       const authBtn = document.getElementById('auth-btn');
 
       if (!email || !password) {
-        alert("Por favor completa el correo y la contraseña.");
+        mostrarAviso("Por favor completa el correo y la contraseña.", "warn", 2200);
         return;
       }
 
@@ -487,31 +565,31 @@
           const confirmPassword = document.getElementById('confirm-password-input').value.trim();
 
           if (!fullname || !username || !phone) {
-            alert("Por favor completa todos tus datos personales.");
+            mostrarAviso("Por favor completa todos tus datos personales.", "warn", 2400);
             authBtn.disabled = false;
             authBtn.innerText = "Registrarse";
             return;
           }
           if (!referralInput) {
-            alert("⚠️ Debes ingresar un código promocional obligatorio para crear tu cuenta.");
+            mostrarAviso("Debes ingresar un código promocional obligatorio para crear tu cuenta.", "warn", 2500);
             authBtn.disabled = false;
             authBtn.innerText = "Registrarse";
             return;
           }
           if (!phone.startsWith('+58')) {
-            alert("⚠️ Por favor ingresa el número de teléfono con el código de país (Ej. +584121234567).");
+            mostrarAviso("Ingresa el número con código de país (Ej. +584121234567).", "warn", 2600);
             authBtn.disabled = false;
             authBtn.innerText = "Registrarse";
             return;
           }
           if (password !== confirmPassword) {
-            alert("❌ Las contraseñas no coinciden. Por favor verifícalas.");
+            mostrarAviso("Las contraseñas no coinciden.", "error", 2400);
             authBtn.disabled = false;
             authBtn.innerText = "Registrarse";
             return;
           }
           if (password.length < 6) {
-            alert("⚠️ La contraseña debe tener al menos 6 caracteres.");
+            mostrarAviso("La contraseña debe tener al menos 6 caracteres.", "warn", 2400);
             authBtn.disabled = false;
             authBtn.innerText = "Registrarse";
             return;
@@ -520,7 +598,7 @@
           // Validar código promocional obligatorio antes de crear la cuenta
           const validacionPromo = await validarCodigoPromocional(referralInput);
           if (!validacionPromo.ok) {
-            alert(validacionPromo.mensaje);
+            mostrarAviso(validacionPromo.mensaje, "error", 2600);
             authBtn.disabled = false;
             authBtn.innerText = "Registrarse";
             return;
@@ -571,14 +649,12 @@
           // ENVIAR NOTIFICACIÓN AL TELÉFONO ANTES DE MOSTRAR EL MENSAJE DE ÉXITO
           await notificarRegistroNtfy(fullname, username, phone, email, validacionPromo.codigo);
 
-          alert("¡Registro exitoso! Ya puedes iniciar sesión con tus datos.");
+          mostrarAviso("¡Registro exitoso! Ya puedes iniciar sesión con tus datos.", "ok", 2600);
           toggleMode();
 
         } else {
           const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
           if (error) throw error;
-
-          alert("¡Bienvenido de vuelta!");
 
           const userNick = email.split('@')[0];
           localStorage.setItem('user_id', data.user.id);
@@ -586,10 +662,13 @@
           localStorage.setItem('player_name', userNick);
           localStorage.setItem('selected_entry', '100');
 
-          window.location.href = 'dashboard.html';
+          mostrarAviso("¡Bienvenido de vuelta!", "ok", 1400);
+          setTimeout(() => {
+            window.location.href = 'dashboard.html';
+          }, 900);
         }
       } catch (err) {
-        alert("Error: " + err.message);
+        mostrarAviso(traducirErrorAuth(err && err.message), "error", 2800);
       } finally {
         authBtn.disabled = false;
         authBtn.innerText = isRegistering ? "Registrarse" : "Ingresar a la Arena";

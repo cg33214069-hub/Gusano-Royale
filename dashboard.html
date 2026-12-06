@@ -35,6 +35,48 @@
       -webkit-user-select: text;
     }
 
+    /* AVISO FLOTANTE LIMPIO (SIN VENTANA DEL NAVEGADOR) */
+    .aviso-limpio {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      width: calc(100% - 32px);
+      max-width: 440px;
+      background: #0b1220;
+      color: #f8fafc;
+      border: 1.5px solid rgba(56, 189, 248, 0.5);
+      border-left: 5px solid #22c55e;
+      padding: 13px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      line-height: 1.4;
+      text-align: center;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.75);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 100000;
+    }
+
+    .aviso-limpio.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .aviso-limpio.error {
+      border-color: rgba(248, 113, 113, 0.55);
+      border-left-color: #ef4444;
+      color: #fecaca;
+    }
+
+    .aviso-limpio.warn {
+      border-color: rgba(250, 204, 21, 0.55);
+      border-left-color: #facc15;
+      color: #fef08a;
+    }
+
     /* CINTA RODANTE DE RETIROS APROBADOS */
     .live-ticker-bar {
       display: flex;
@@ -211,15 +253,15 @@
       }
 
       .brand-title {
-        font-size: 0.98rem;
+        font-size: 0.96rem;
       }
 
       .nav-links {
         width: 100%;
         flex-wrap: nowrap;
         overflow-x: auto;
-        gap: 6px;
-        padding-bottom: 4px;
+        gap: 4px;
+        padding-bottom: 6px;
         scrollbar-width: none;
         -webkit-overflow-scrolling: touch;
       }
@@ -230,8 +272,8 @@
 
       .nav-link {
         white-space: nowrap;
-        font-size: 0.78rem;
-        padding: 6px 10px;
+        font-size: 0.73rem;
+        padding: 6px 8px;
         flex-shrink: 0;
       }
 
@@ -243,8 +285,8 @@
       }
 
       .balance-pill {
-        padding: 5px 10px;
-        font-size: 0.75rem;
+        padding: 5px 9px;
+        font-size: 0.74rem;
         gap: 5px;
       }
 
@@ -262,6 +304,51 @@
         width: 30px;
         height: 30px;
         font-size: 0.78rem;
+      }
+
+      .main-container {
+        padding: 14px 12px 24px;
+      }
+
+      .live-ticker-bar {
+        padding: 8px 12px;
+        margin-bottom: 14px;
+      }
+
+      .ticker-item {
+        font-size: 0.8rem;
+      }
+
+      .hero-section {
+        padding: 18px 16px;
+        margin-bottom: 16px;
+      }
+
+      .hero-title {
+        font-size: 1.25rem;
+        line-height: 1.22;
+      }
+
+      .hero-desc {
+        font-size: 0.83rem;
+        margin-bottom: 14px;
+      }
+
+      .dashboard-top-grid {
+        grid-template-columns: 1fr;
+        margin-bottom: 18px;
+      }
+
+      .stat-card-single {
+        padding: 18px;
+      }
+
+      .stat-value {
+        font-size: 1.6rem;
+      }
+
+      .methods-grid {
+        grid-template-columns: 1fr !important;
       }
     }
 
@@ -395,15 +482,6 @@
       grid-template-columns: 280px 1fr;
       gap: 16px;
       margin-bottom: 32px;
-    }
-
-    @media (max-width: 768px) {
-      .dashboard-top-grid {
-        grid-template-columns: 1fr;
-      }
-      .methods-grid {
-        grid-template-columns: 1fr !important;
-      }
     }
 
     .stat-card-single {
@@ -935,6 +1013,8 @@
 </head>
 <body>
 
+  <div id="aviso-limpio" class="aviso-limpio" role="status" aria-live="polite"></div>
+
   <!-- NAVBAR SUPERIOR -->
   <header class="navbar">
     <div class="brand">
@@ -947,11 +1027,11 @@
 
     <!-- PESTAÑAS DE NAVEGACIÓN -->
     <nav class="nav-links">
-      <button class="nav-link active" onclick="switchTab('lobby', event)">🏠 Lobby de Salas</button>
+      <button class="nav-link active" onclick="switchTab('lobby', event)">🏠 Lobby</button>
       <button class="nav-link" onclick="switchTab('deposit', event)">💳 Depositar</button>
       <button class="nav-link" onclick="switchTab('withdraw', event)">💸 Retirar</button>
       <button class="nav-link" onclick="switchTab('history', event)">📜 Historial</button>
-      <button class="nav-link" onclick="switchTab('profile', event)">👤 Perfil &amp; Cuentas</button>
+      <button class="nav-link" onclick="switchTab('profile', event)">👤 Perfil</button>
     </nav>
 
     <div class="nav-user">
@@ -1136,7 +1216,7 @@
           <select id="saved-accounts-select">
             <option value="">Cargando cuentas...</option>
           </select>
-          <small style="color: #64748b; font-size: 0.75rem; margin-top: 4px; display: block;">¿No aparece ninguna cuenta? Ve a la pestaña "Perfil &amp; Cuentas" para registrar tus datos.</small>
+          <small style="color: #64748b; font-size: 0.75rem; margin-top: 4px; display: block;">¿No aparece ninguna cuenta? Ve a la pestaña "Perfil" para registrar tus datos.</small>
         </div>
 
         <button class="btn-confirm-deposit" style="background: #eab308; color: #000; margin-top: 10px;" onclick="submitWithdrawal()">SOLICITAR RETIRO PAGO MÓVIL</button>
@@ -1329,6 +1409,40 @@
   </div>
 
   <script>
+    let temporizadorAvisoDash;
+
+    function mostrarAviso(mensaje, tipo = 'ok', duracionMs = 2600) {
+      const el = document.getElementById('aviso-limpio');
+      if (!el) return;
+
+      el.textContent = mensaje;
+      el.classList.remove('ok', 'error', 'warn');
+      el.classList.add(tipo, 'visible');
+
+      clearTimeout(temporizadorAvisoDash);
+      temporizadorAvisoDash = setTimeout(() => {
+        el.classList.remove('visible');
+      }, duracionMs);
+    }
+
+    function programarAvisoTrasRecarga(mensaje, tipo = 'ok') {
+      try {
+        sessionStorage.setItem('aviso_pendiente_dash', JSON.stringify({ mensaje, tipo }));
+      } catch (e) {}
+    }
+
+    function consumirAvisoTrasRecarga() {
+      try {
+        const raw = sessionStorage.getItem('aviso_pendiente_dash');
+        if (!raw) return;
+        sessionStorage.removeItem('aviso_pendiente_dash');
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.mensaje) {
+          mostrarAviso(parsed.mensaje, parsed.tipo || 'ok', 3000);
+        }
+      } catch (e) {}
+    }
+
     // --- BLOQUEO DE TECLAS DE CONSOLA / INSPECTOR Y CLIC DERECHO ---
     document.addEventListener('keydown', function(e) {
       const key = (e.key || '').toUpperCase();
@@ -1610,13 +1724,13 @@
         if (!file.type || !file.type.startsWith('image/')) {
           input.value = '';
           preview.style.display = 'none';
-          alert('⚠️ Solo se permiten imágenes capturadas con la cámara.');
+          mostrarAviso('Solo se permiten imágenes capturadas con la cámara.', 'warn', 2500);
           return;
         }
         if (esArchivoSospechosoDeGaleria(file)) {
           input.value = '';
           preview.style.display = 'none';
-          alert('⚠️ Toma la foto directamente con la cámara en este momento, sin usar archivos guardados o de galería.');
+          mostrarAviso('Toma la foto directo con la cámara al momento; no uses archivos de galería.', 'warn', 2800);
           return;
         }
         const reader = new FileReader();
@@ -1732,7 +1846,7 @@
 
     function manejarClickEtiquetaKyc() {
       if (estadoKycActual === 'verified') {
-        alert('✅ Tu cuenta ya está verificada.');
+        mostrarAviso('Tu cuenta ya está verificada.', 'ok', 2200);
         return;
       }
       mostrarAvisoBloqueoKyc('depositar, retirar o entrar a salas reales');
@@ -1768,7 +1882,7 @@
 
       const { userId, userEmail } = obtenerIdentificadorUsuario();
       if (!userId && !userEmail) {
-        alert('⚠️ Debes iniciar sesión para verificar tu cuenta.');
+        mostrarAviso('Debes iniciar sesión para verificar tu cuenta.', 'warn', 2400);
         return;
       }
 
@@ -1860,7 +1974,8 @@
 
         renderizarEstadoKyc('pending', '');
         feedbackEl.style.color = '#4ade80';
-        feedbackEl.textContent = '✅ Solicitud enviada. Estado actual: En revisión.';
+        feedbackEl.textContent = 'Solicitud enviada. Estado actual: En revisión.';
+        mostrarAviso('Solicitud de verificación enviada. Está en revisión.', 'ok', 2500);
 
         setTimeout(() => {
           cerrarModalKyc('kyc-form-modal');
@@ -1966,14 +2081,16 @@
       const cantidadTokens = Math.floor(Number(inputEl.value));
       if (!cantidadTokens || cantidadTokens < MINIMO_TOKENS_CANJE) {
         msgEl.style.color = '#f87171';
-        msgEl.innerText = `⚠️ Debes convertir al menos ${MINIMO_TOKENS_CANJE.toLocaleString('es-VE')} tokens (1.000 tokens = 1.000 VES).`;
+        msgEl.innerText = `Debes convertir al menos ${MINIMO_TOKENS_CANJE.toLocaleString('es-VE')} tokens (1.000 tokens = 1.000 VES).`;
+        mostrarAviso(`Mínimo ${MINIMO_TOKENS_CANJE.toLocaleString('es-VE')} tokens para convertir.`, 'warn', 2400);
         return;
       }
 
       const { userId, userEmail } = obtenerIdentificadorUsuario();
       if (!userId && !userEmail) {
         msgEl.style.color = '#f87171';
-        msgEl.innerText = '❌ Sesión no válida.';
+        msgEl.innerText = 'Sesión no válida.';
+        mostrarAviso('Sesión no válida.', 'error', 2200);
         return;
       }
 
@@ -1986,14 +2103,16 @@
 
       if (error || !profile) {
         msgEl.style.color = '#f87171';
-        msgEl.innerText = '❌ No se pudo verificar tu saldo de tokens.';
+        msgEl.innerText = 'No se pudo verificar tu saldo de tokens.';
+        mostrarAviso('No se pudo verificar tu saldo de tokens.', 'error', 2400);
         return;
       }
 
       const tokensActuales = Number(profile.referral_tokens || 0);
       if (cantidadTokens > tokensActuales) {
         msgEl.style.color = '#f87171';
-        msgEl.innerText = `❌ Solo tienes ${tokensActuales.toLocaleString('es-VE')} tokens disponibles.`;
+        msgEl.innerText = `Solo tienes ${tokensActuales.toLocaleString('es-VE')} tokens disponibles.`;
+        mostrarAviso(`Solo tienes ${tokensActuales.toLocaleString('es-VE')} tokens disponibles.`, 'warn', 2400);
         return;
       }
 
@@ -2011,7 +2130,8 @@
 
       if (updateErr) {
         msgEl.style.color = '#f87171';
-        msgEl.innerText = '❌ Error al cambiar tokens: ' + updateErr.message;
+        msgEl.innerText = 'Error al cambiar tokens: ' + updateErr.message;
+        mostrarAviso('Error al cambiar tokens: ' + updateErr.message, 'error', 2600);
         return;
       }
 
@@ -2026,8 +2146,10 @@
       localStorage.setItem('user_balance', nuevoSaldoVes.toString());
       inputEl.value = '';
 
+      const textoOk = `Convertiste ${cantidadTokens.toLocaleString('es-VE')} tokens en ${montoVes.toLocaleString('es-VE', { minimumFractionDigits: 2 })} VES.`;
       msgEl.style.color = '#4ade80';
-      msgEl.innerText = `✅ Convertiste ${cantidadTokens.toLocaleString('es-VE')} tokens en ${montoVes.toLocaleString('es-VE', { minimumFractionDigits: 2 })} VES.`;
+      msgEl.innerText = textoOk;
+      mostrarAviso(textoOk, 'ok', 2800);
 
       await loadUserData();
       await cargarDatosReferidosPerfil();
@@ -2039,6 +2161,7 @@
         const textoOriginal = boton.innerText;
         boton.innerText = "¡Copiado!";
         boton.style.background = "#22c55e";
+        mostrarAviso("Dato copiado al portapapeles.", "ok", 1600);
         
         setTimeout(() => {
           boton.innerText = textoOriginal;
@@ -2046,7 +2169,7 @@
         }, 2000);
       }).catch(err => {
         console.error('Error al copiar: ', err);
-        alert("No se pudo copiar el texto.");
+        mostrarAviso("No se pudo copiar el texto.", "error", 2200);
       });
     }
 
@@ -2269,15 +2392,17 @@
     async function unirseASala(salaId, costoEntrada) {
       await cargarEstadoSalas();
       if (!estadoSalasAbiertas[salaId]) {
-        alert("🔒 Esta sala está bloqueada en este momento. Espera a que el administrador la active.");
+        mostrarAviso("Esta sala está bloqueada en este momento. Espera a que el administrador la active.", "warn", 2600);
         return;
       }
 
       const { userId, userEmail } = obtenerIdentificadorUsuario();
 
       if (!userId && !userEmail) {
-        alert("⚠️ Debes iniciar sesión para entrar a una sala de apuestas.");
-        window.location.href = 'game.html';
+        mostrarAviso("Debes iniciar sesión para entrar a una sala de apuestas.", "warn", 1800);
+        setTimeout(() => {
+          window.location.href = 'game.html';
+        }, 900);
         return;
       }
 
@@ -2291,7 +2416,7 @@
       const { data: profile, error } = await query.maybeSingle();
 
       if (error || !profile) {
-        alert("Error al verificar tu cuenta en el servidor.");
+        mostrarAviso("Error al verificar tu cuenta en el servidor.", "error", 2500);
         return;
       }
 
@@ -2305,7 +2430,11 @@
       const saldoActual = Number(profile.balance || 0);
 
       if (saldoActual < costoEntrada) {
-        alert(`❌ Saldo insuficiente.\n\nNecesitas ${costoEntrada.toLocaleString('es-VE')} VES para entrar a esta sala y tu saldo actual es de ${saldoActual.toLocaleString('es-VE')} VES.`);
+        mostrarAviso(
+          `Saldo insuficiente: necesitas ${costoEntrada.toLocaleString('es-VE')} VES y tienes ${saldoActual.toLocaleString('es-VE')} VES.`,
+          "error",
+          3000
+        );
         switchTab('deposit', null);
         return;
       }
@@ -2472,17 +2601,17 @@
       const amount = parseFloat(amountInput);
 
       if (!amount || amount < 1000) {
-        alert("⚠️ El monto mínimo de depósito es de 1.000 VES.");
+        mostrarAviso("El monto mínimo de depósito es de 1.000 VES.", "warn", 2400);
         return;
       }
       if (!reference) {
-        alert("⚠️ Por favor ingresa el número de referencia o hash del pago.");
+        mostrarAviso("Por favor ingresa el número de referencia o hash del pago.", "warn", 2400);
         return;
       }
 
       const { userId } = obtenerIdentificadorUsuario();
       if (!userId) {
-        alert("Sesión no válida. Inicia sesión nuevamente.");
+        mostrarAviso("Sesión no válida. Inicia sesión nuevamente.", "error", 2400);
         return;
       }
 
@@ -2497,11 +2626,11 @@
         }]);
 
       if (error) {
-        alert("Error al registrar el depósito: " + error.message);
+        mostrarAviso("Error al registrar el depósito: " + error.message, "error", 2800);
         return;
       }
 
-      alert("✅ ¡Depósito reportado con éxito!\n\nSerá verificado y acreditado a tu saldo en breve.");
+      mostrarAviso("Depósito reportado con éxito. Será verificado y acreditado a tu saldo en breve.", "ok", 3000);
       document.getElementById('deposit-amount').value = '';
       document.getElementById('deposit-reference').value = '';
       cargarHistorialUsuario();
@@ -2523,7 +2652,7 @@
         .eq('user_id', userId);
 
       if (error || !data || data.length === 0) {
-        selectEl.innerHTML = '<option value="">No tienes cuentas guardadas. Ve a "Perfil &amp; Cuentas"</option>';
+        selectEl.innerHTML = '<option value="">No tienes cuentas guardadas. Ve a "Perfil"</option>';
         return;
       }
 
@@ -2540,14 +2669,14 @@
       const idCard = document.getElementById('bank-idcard')?.value.trim();
 
       if (!bankName || !phone || !idCard) {
-        alert("Por favor completa todos los campos.");
+        mostrarAviso("Por favor completa todos los campos bancarios.", "warn", 2400);
         return;
       }
 
       const { userId } = obtenerIdentificadorUsuario();
       
       if (!userId) {
-        alert("Error: No se encontró la sesión del usuario. Por favor vuelve a iniciar sesión.");
+        mostrarAviso("No se encontró la sesión del usuario. Vuelve a iniciar sesión.", "error", 2600);
         return;
       }
 
@@ -2566,11 +2695,11 @@
         });
 
       if (error) {
-        alert("Error al guardar cuenta: " + error.message);
+        mostrarAviso("Error al guardar cuenta: " + error.message, "error", 2800);
         return;
       }
 
-      alert("✅ ¡Datos bancarios guardados con éxito!");
+      mostrarAviso("Datos bancarios guardados con éxito.", "ok", 2500);
     }
 
     async function verificarLimiteDiarioRetiro(profileId) {
@@ -2628,26 +2757,26 @@
       const amount = parseFloat(amountInput);
 
       if (!amount || Number.isNaN(amount)) {
-        alert("⚠️ Por favor ingresa un monto válido a retirar.");
+        mostrarAviso("Por favor ingresa un monto válido a retirar.", "warn", 2400);
         return;
       }
       if (amount < MIN_RETIRO_VES) {
-        alert(`⚠️ El monto mínimo de retiro es de ${MIN_RETIRO_VES.toLocaleString('es-VE')} VES.`);
+        mostrarAviso(`El monto mínimo de retiro es de ${MIN_RETIRO_VES.toLocaleString('es-VE')} VES.`, "warn", 2500);
         return;
       }
       if (amount > MAX_RETIRO_VES) {
-        alert(`⚠️ El monto máximo por retiro es de ${MAX_RETIRO_VES.toLocaleString('es-VE')} VES.`);
+        mostrarAviso(`El monto máximo por retiro es de ${MAX_RETIRO_VES.toLocaleString('es-VE')} VES.`, "warn", 2500);
         return;
       }
       if (!selectElement) {
-        alert("⚠️ Por favor selecciona una cuenta bancaria guardada.");
+        mostrarAviso("Por favor selecciona una cuenta bancaria guardada.", "warn", 2400);
         return;
       }
 
       const { userId, userEmail } = obtenerIdentificadorUsuario();
 
       if (!userId && !userEmail) {
-        alert("No se encontró la sesión del usuario.");
+        mostrarAviso("No se encontró la sesión del usuario.", "error", 2400);
         return;
       }
 
@@ -2658,7 +2787,7 @@
       const { data: profile, error: errFetch } = await query.maybeSingle();
 
       if (errFetch || !profile) {
-        alert("No se pudo verificar tu saldo en el servidor.");
+        mostrarAviso("No se pudo verificar tu saldo en el servidor.", "error", 2500);
         return;
       }
 
@@ -2670,9 +2799,10 @@
 
       const chequeoDiario = await verificarLimiteDiarioRetiro(profile.id);
       if (!chequeoDiario.permitido) {
-        alert(
-          `⚠️ Solo puedes solicitar 1 retiro cada 24 horas.\n\n` +
-          `Tiempo restante aproximado: ${chequeoDiario.horasRestantes}h ${chequeoDiario.minutosRestantes}m.`
+        mostrarAviso(
+          `Solo puedes solicitar 1 retiro cada 24 horas. Tiempo restante: ${chequeoDiario.horasRestantes}h ${chequeoDiario.minutosRestantes}m.`,
+          "warn",
+          3200
         );
         return;
       }
@@ -2680,7 +2810,7 @@
       const saldoActual = Number(profile.balance || 0);
 
       if (saldoActual < amount) {
-        alert("❌ No tienes suficiente saldo disponible para este retiro.");
+        mostrarAviso("No tienes suficiente saldo disponible para este retiro.", "error", 2600);
         return;
       }
 
@@ -2701,7 +2831,7 @@
         }]);
 
       if (errInsert) {
-        alert("Hubo un error al registrar la solicitud: " + errInsert.message);
+        mostrarAviso("Error al registrar la solicitud: " + errInsert.message, "error", 2800);
         return;
       }
 
@@ -2711,12 +2841,12 @@
         .eq('id', profile.id);
 
       if (errUpdate) {
-        alert("Se creó la solicitud pero hubo un problema al actualizar tu saldo.");
+        mostrarAviso("Se creó la solicitud pero hubo un problema al actualizar tu saldo.", "warn", 2800);
         return;
       }
 
       localStorage.setItem('user_balance', nuevoSaldo.toString());
-      alert("¡Solicitud de retiro enviada correctamente! Se procesará vía Pago Móvil.");
+      programarAvisoTrasRecarga("Solicitud de retiro enviada correctamente. Se procesará vía Pago Móvil.", "ok");
       location.reload();
     }
 
@@ -2727,6 +2857,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      consumirAvisoTrasRecarga();
       aplicarEstadoVisualSalas();
       cargarEstadoSalas();
       cargarUltimosWithdrawals();
